@@ -51,7 +51,7 @@ const QUICK = [
 const newP = () => ({ tab: 'home', screen: null, sel: [], ckid: null, card: null, done: [] });
 const newT = () => ({ tab: 'sala', screen: null, room: null, kid: null, q: '' });
 const state = {
-  mode: 'equipe', hist: [], fedit: null, ff: 'todas', aq: '', svc: 'Culto infantil', opens: '', eedit: null, kedit: null, lreg: false, lok: '',
+  mode: 'equipe', hist: [], invites: [], fedit: null, ff: 'todas', aq: '', svc: 'Culto infantil', opens: '', eedit: null, kedit: null, lreg: false, lok: '',
   fam: 'souza', sheet: null, visit: null, vn: 0, open: true, p: newP(), t: newT(), tia: 't2',
   g: 'painel', gq: '', gform: false, eform: false, alerts: [], audit: [],
   sess: { pais: null, tias: null, gestao: null }, lerr: { familia: null, gestao: null, reg: null }, lval: { familia: '', gestao: '' },
@@ -202,6 +202,7 @@ function regForm() {
     '<p class="hint">Depois de enviar, o administrador precisa autorizar o seu acesso. Você será avisado ao tentar entrar.</p>';
 }
 
+const GICON = '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.5-4.1 7-10.2 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
 function loginForm(app) {
   const c = LOGIN_COPY[app], err = state.lerr[app];
   return (app === 'familia' && state.lok ? '<div class="okmsg" role="status">' + esc(state.lok) + '</div>' : '') + '<form class="form" id="lf-' + app + '" data-app="' + app + '" novalidate>' +
@@ -209,6 +210,7 @@ function loginForm(app) {
     '<label>Senha<span class="passrow"><input type="password" id="l-pass" name="password" autocomplete="current-password"><button type="button" class="link" data-showpass>Mostrar</button></span></label>' +
     (err ? '<div class="block" role="alert">' + esc(err) + '</div>' : '') +
     '<button type="submit" class="btn primary wide">Entrar</button>' +
+    (cloudOn() ? '<div class="or"><span>ou</span></div><button type="button" class="btn wide gbtn" data-google="' + app + '">' + GICON + 'Entrar com Google</button>' : '') +
     '<button type="button" class="link" data-forgot>Esqueci minha senha</button>' +
     (app === 'familia' && cloudOn() ? '<button type="button" class="link" data-regtia>Sou da equipe e quero me cadastrar</button>' : '') + '</form>';
 }
@@ -543,7 +545,7 @@ function famTable() {
 }
 
 function gFamilias() {
-  const form = state.gform ? '<form class="form inline" id="nf" autocomplete="off"><label>Sobrenome da família<input type="text" id="nf-s"></label><label>Responsável<input type="text" id="nf-g" placeholder="Nome completo"></label><label>Telefone<input type="tel" id="nf-p" placeholder="(00) 90000-0000"></label><label>Login da família (opcional)<input type="text" id="nf-l" autocapitalize="none" placeholder="Em branco = o telefone"></label><label>Senha (opcional)<input type="text" id="nf-w" autocomplete="off" placeholder="Em branco = gerar automática"></label><label>Nome da criança<input type="text" id="nf-n"></label><label>Idade<select id="nf-a">' + ageOpts(3) + '</select></label><label>Alergias ou cuidados<input type="text" id="nf-o" placeholder="Opcional"></label><button type="submit" class="btn primary">Salvar cadastro</button></form>' : '';
+  const form = state.gform ? '<form class="form inline" id="nf" autocomplete="off"><label>Sobrenome da família<input type="text" id="nf-s"></label><label>Responsável<input type="text" id="nf-g" placeholder="Nome completo"></label><label>Telefone<input type="tel" id="nf-p" placeholder="(00) 90000-0000"></label><label>Login da família (opcional)<input type="text" id="nf-l" autocapitalize="none" placeholder="Em branco = o telefone"></label><label>Senha (opcional)<input type="text" id="nf-w" autocomplete="off" placeholder="Em branco = gerar automática"></label><label class="check"><input type="checkbox" id="nf-g2"><span>Entra com a conta Google (sem senha). Coloque o e-mail Google no campo Login.</span></label><label>Nome da criança<input type="text" id="nf-n"></label><label>Idade<select id="nf-a">' + ageOpts(3) + '</select></label><label>Alergias ou cuidados<input type="text" id="nf-o" placeholder="Opcional"></label><button type="submit" class="btn primary">Salvar cadastro</button></form>' : '';
   const pills = [['todas', 'Todas'], ['cadastradas', 'Cadastradas'], ['visitantes', 'Visitantes'], ['alergia', 'Com alergia']].map(x => '<button type="button" data-ff="' + x[0] + '" aria-pressed="' + (state.ff === x[0]) + '">' + x[1] + '</button>').join('');
   return noticeHtml() + '<div class="head"><div><h1>Famílias</h1><p class="sub">' + FAMS.length + ' famílias cadastradas</p></div><button type="button" class="btn primary" data-gform>' + (state.gform ? 'Fechar formulário' : 'Nova família') + '</button></div>' + form +
     '<div class="tools"><input type="text" id="g-q" value="' + esc(state.gq) + '" placeholder="Buscar por família, responsável, telefone ou criança" aria-label="Buscar famílias"><div class="pills" role="group" aria-label="Filtrar famílias">' + pills + '</div></div>' +
@@ -616,8 +618,9 @@ function acessosTable() {
 function gAcessos() {
   const f = state.af;
   const pills = [['todos', 'Todos'], ['pais', 'Pais'], ['tias', 'Tias'], ['gestao', 'Gestão']].map(x => '<button type="button" data-af="' + x[0] + '" aria-pressed="' + (f === x[0]) + '">' + x[1] + '</button>').join('');
-  const form = state.aform ? '<form class="form inline" id="na" autocomplete="off"><label>Nome<input type="text" id="na-n" placeholder="Nome completo"></label><label>Login (e-mail ou usuário)<input type="text" id="na-e" autocapitalize="none" placeholder="nome@exemplo.com"></label><label>Senha (opcional)<input type="text" id="na-w" autocomplete="off" placeholder="Em branco = gerar automática"></label><label>Perfil<select id="na-r">' + [['tia', 'Equipe de sala (tia)'], ['recepcao', 'Recepção'], ['coord', 'Coordenação'], ['admin', 'Administrador']].map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('') + '</select></label><label>Sala (só para tias)<select id="na-s">' + ROOMS.map(r => '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>').join('') + '</select></label><label>Também é responsável por uma família (só para tias)<select id="na-f"><option value="">Nenhuma</option>' + famOpts('') + '</select></label><button type="submit" class="btn primary">Criar acesso</button></form>' : '';
-  return noticeHtml() + pendHtml() + '<div class="head"><div><h1>Acessos</h1><p class="sub">Quem pode entrar em cada app. Desativar uma conta tira a pessoa do app na hora.</p></div><button type="button" class="btn primary" data-aform>' + (state.aform ? 'Fechar formulário' : 'Novo acesso') + '</button></div>' + form +
+  const form = state.aform ? '<form class="form inline" id="na" autocomplete="off"><label>Nome<input type="text" id="na-n" placeholder="Nome completo"></label><label>Login (e-mail ou usuário)<input type="text" id="na-e" autocapitalize="none" placeholder="nome@exemplo.com"></label><label>Senha (opcional)<input type="text" id="na-w" autocomplete="off" placeholder="Em branco = gerar automática"></label><label class="check"><input type="checkbox" id="na-g2"><span>Entra com a conta Google (sem senha). O login acima é o e-mail Google.</span></label><label>Perfil<select id="na-r">' + [['tia', 'Equipe de sala (tia)'], ['recepcao', 'Recepção'], ['coord', 'Coordenação'], ['admin', 'Administrador']].map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('') + '</select></label><label>Sala (só para tias)<select id="na-s">' + ROOMS.map(r => '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>').join('') + '</select></label><label>Também é responsável por uma família (só para tias)<select id="na-f"><option value="">Nenhuma</option>' + famOpts('') + '</select></label><button type="submit" class="btn primary">Criar acesso</button></form>' : '';
+  const inv = state.invites.length ? '<section class="panel pend"><h2>Convites para entrar com Google (' + state.invites.length + ')</h2><p class="meta">A pessoa ainda não entrou. Assim que tocar em Entrar com Google com este e-mail, o acesso é liberado.</p>' + state.invites.map(i => '<div class="prow2"><div><strong>' + esc(i.name) + '</strong><div class="meta">' + esc(i.email) + ' · ' + esc(ROLES[i.role] || '') + '</div></div><div class="acts"><button type="button" class="btn sm" data-invdel="' + esc(i.email) + '">Cancelar convite</button></div></div>').join('') + '</section>' : '';
+  return noticeHtml() + pendHtml() + inv + '<div class="head"><div><h1>Acessos</h1><p class="sub">Quem pode entrar em cada app. Desativar uma conta tira a pessoa do app na hora.</p></div><button type="button" class="btn primary" data-aform>' + (state.aform ? 'Fechar formulário' : 'Novo acesso') + '</button></div>' + form +
     '<div class="tools"><input type="text" id="a-q" value="' + esc(state.aq) + '" placeholder="Buscar por nome, e-mail ou telefone" aria-label="Buscar acessos"><div class="pills" role="group" aria-label="Filtrar acessos">' + pills + '</div></div>' +
     '<div id="alist">' + acessosTable() + '</div>';
 }
@@ -787,6 +790,23 @@ document.addEventListener('click', e => {
     }
     u.active = !u.active; log(actor(), 'Acesso de ' + u.name + (u.active ? ' reativado.' : ' desativado.')); render();
     toast(u.active ? 'Acesso reativado.' : 'Acesso desativado. A pessoa já não consegue entrar.'); return;
+  }
+  if (d.google) {
+    const app = d.google; if (!cloudOn()) return;
+    const old = t.innerHTML; t.disabled = true; t.textContent = 'Abrindo o Google…';
+    Cloud.loginGoogle(app).then(r => {
+      if (r.cancelled) { t.disabled = false; t.innerHTML = old; return; }
+      if (r.info) { state.lerr[app] = null; state.lok = r.info; render(); return; }
+      if (r.err) { state.lerr[app] = r.err; state.lok = ''; render(); return; }
+      state.lerr[app] = null; state.lok = '';
+      log(r.user.name, 'Entrou no app (' + ROLES[r.user.role] + ').'); render(); toast('Bem-vindo, ' + first(r.user.name) + '!');
+    });
+    return;
+  }
+  if (d.invdel) {
+    if (!window.confirm('Cancelar este convite?')) return;
+    Cloud.call('deleteInvite', { email: d.invdel }).then(() => toast('Convite cancelado.')).catch(err => toast(err.message));
+    return;
   }
   if (d.uedit) { state.sheet = { type: 'uedit', uid: d.uedit }; return render(); }
   if ('mypw' in d) { state.sheet = { type: 'mypw', err: '' }; return render(); }
@@ -1020,9 +1040,11 @@ document.addEventListener('submit', e => {
     const tid = role === 'tia' ? 't' + uid8() : '';
     if (cloudOn()) {
       const btn = e.target.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Criando…'; }
-      Cloud.call('createAccount', { name: nm, role, login: em, tia: tid, fam: fm, pass: pwd }).then(r => {
+      const gg = $('#na-g2').checked;
+      Cloud.call('createAccount', { name: nm, role, login: em, tia: tid, fam: fm, pass: pwd, google: gg }).then(r => {
         if (tid) TIAS.push({ id: tid, name: nm, room: rm });
         log(actor(), 'Acesso criado para ' + nm + ' (' + ROLES[role] + ').');
+        if (r.google) { state.notice = { title: 'Convite criado para ' + nm, text: 'A pessoa abre o app, toca em Entrar com Google e escolhe a conta ' + r.login + '. O acesso é liberado na hora.' }; state.aform = false; render(); return; }
         state.notice = { title: 'Acesso criado para ' + nm, text: 'Entra com ' + r.login + ' e a senha provisória ' + r.pass + '. Anote agora. No primeiro acesso a pessoa cria a própria senha. Você pode ver ou mudar o login e a senha depois em Editar.' };
         state.aform = false; render();
       }).catch(err => { toast(err.message); render(); });
@@ -1050,9 +1072,11 @@ document.addEventListener('submit', e => {
       log(actor(), 'Cadastro da família ' + s + ' (' + n + ', ' + room(rid).name + ').');
       state.gform = false; render();
     };
+    const finishG = lgn => { finish('', false, lgn); state.notice = { title: 'Família ' + s + ' cadastrada', text: 'O responsável abre o app, toca em Entrar com Google e escolhe a conta ' + lgn + '. O acesso é liberado na hora.' }; render(); };
     if (cloudOn()) {
       const btn = e.target.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Cadastrando…'; }
-      Cloud.call('createAccount', { name: g, role: 'pais', phone: ph, fam: fid, login: lg, pass: pwd }).then(r => finish(r.pass, false, r.login)).catch(err => { toast(err.message); render(); });
+      const gg = $('#nf-g2').checked;
+      Cloud.call('createAccount', { name: g, role: 'pais', phone: ph, fam: fid, login: lg, pass: pwd, google: gg }).then(r => r.google ? finishG(r.login) : finish(r.pass, false, r.login)).catch(err => { toast(err.message); render(); });
       return;
     }
     finish(newPass(), true); return;

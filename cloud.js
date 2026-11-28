@@ -23,7 +23,7 @@
   const authEmailOf = u => u.ae || (u.role === 'pais' && !u.login ? phoneEmail(u.phone, u.ver || 0) : String(u.login || '').toLowerCase());
   const phoneEmail = (ph, v) => 'p' + normPhone(ph) + (v ? 'v' + v : '') + '@pais.verbo.app';
   const stable = o => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v)) ? Object.keys(v).sort().reduce((a, x) => { if (v[x] !== undefined) a[x] = v[x]; return a; }, {}) : v);
-  const COLS = () => ({ rooms: ROOMS, tias: TIAS, families: FAMS, kids: KIDS, alerts: state.alerts, audit: state.audit, users: USERS, events: EVENTS });
+  const COLS = () => ({ rooms: ROOMS, tias: TIAS, families: FAMS, kids: KIDS, alerts: state.alerts, audit: state.audit, users: USERS, events: EVENTS, invites: state.invites });
   const STRIP = { users: ['pass', 'tokens'] };
   const ser = (col, o) => { const c = Object.assign({}, o); (STRIP[col] || []).forEach(k => delete c[k]); return c; };
   const appOf = role => role === 'pais' ? 'pais' : role === 'tia' ? 'tias' : 'gestao';
@@ -46,6 +46,9 @@
     const c = (e && e.code) || '';
     if (/invalid-credential|wrong-password|user-not-found|invalid-email|invalid-login/.test(c)) return null;
     if (c === 'auth/too-many-requests') return 'Muitas tentativas. Aguarde alguns minutos e tente de novo.';
+    if (c === 'auth/popup-blocked') return 'O navegador bloqueou a janela do Google. Libere pop-ups para este site e tente de novo.';
+    if (c === 'auth/unauthorized-domain') return 'Este endereço ainda não está autorizado no Firebase (Authentication > Configurações > Domínios autorizados).';
+    if (c === 'auth/operation-not-allowed') return 'O login com Google ainda não foi ativado no Firebase.';
     if (c === 'auth/network-request-failed') return 'Sem conexão com a internet.';
     if (c === 'auth/user-disabled') return 'Esta conta está desativada. Fale com a coordenação.';
     if (c === 'auth/email-already-in-use') return 'Este e-mail já tem uma conta.';
@@ -128,6 +131,7 @@
       sub('families', c('families')); sub('kids', c('kids')); sub('alerts', c('alerts').orderBy('at', 'desc').limit(150)); sub('tias', c('tias')); sub('users', c('users').doc(p.id));
     } else {
       sub('families', c('families')); sub('kids', c('kids')); sub('alerts', c('alerts').orderBy('at', 'desc').limit(150)); sub('tias', c('tias')); sub('users', c('users'));
+      sub('invites', c('invites'));
       if (p.role === 'admin') sub('audit', c('audit').orderBy('at', 'desc').limit(300));
     }
   }
@@ -190,7 +194,7 @@
   /* ---------- sessão ---------- */
   function resetLocal() {
     stop(); loaded = {}; last = {}; C.profile = null;
-    [USERS, FAMS, KIDS, TIAS, EVENTS, state.alerts, state.audit].forEach(a => a.splice(0, a.length));
+    [USERS, FAMS, KIDS, TIAS, EVENTS, state.alerts, state.audit, state.invites].forEach(a => a.splice(0, a.length));
     state.sess = { pais: null, tias: null, gestao: null }; state.visit = null;
     state.p = newP(); state.t = newT(); state.notice = null; state.hist = []; state.prefs = { fotos: false };
   }
@@ -227,7 +231,7 @@
   }
 
   C.boot = function () {
-    [USERS, FAMS, KIDS, TIAS, EVENTS, state.alerts, state.audit].forEach(a => a.splice(0, a.length));
+    [USERS, FAMS, KIDS, TIAS, EVENTS, state.alerts, state.audit, state.invites].forEach(a => a.splice(0, a.length));
     loadScripts(['firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-firestore-compat.js'])
       .then(init)
       .catch(e => { state.lerr.familia = state.lerr.gestao = e.message; render(); });
@@ -252,15 +256,51 @@
         catch (e) { lastErr = e; if (!/invalid-credential|wrong-password|user-not-found/.test(e.code || '')) break; }
       }
       if (!cred) throw lastErr;
-      const snap = await db.collection('users').doc(cred.user.uid).get();
-      const p = snap.exists ? Object.assign({}, snap.data(), { id: cred.user.uid }) : null;
-      if (!p) { await auth.signOut(); return { err: 'A senha está certa, mas este acesso ainda não foi liberado no sistema. Peça ao administrador para criar o seu acesso em Gestão > Acessos.' }; }
-      if (!appRoles(app).includes(p.role)) { await auth.signOut(); return { err: app === 'gestao' ? 'Este acesso é do app das famílias e da equipe de sala, não da Gestão.' : 'Este acesso é da Gestão. Entre pelo endereço da Gestão (gestao.html).' }; }
-      if (p.active === false) { await auth.signOut(); return { err: p.pending ? 'Seu cadastro ainda aguarda a autorização do administrador.' : 'Esta conta está desativada. Fale com a coordenação.' }; }
-      adopt(p);
-      return { user: p };
+      return await afterAuth(cred.user, app);
     } catch (e) {
       return { err: msg(e) || copy.wrong };
+    } finally { loggingIn = false; }
+  };
+
+  // depois de autenticar (senha ou Google): confere o perfil e abre o app certo
+  async function afterAuth(user, app) {
+    const copy = LOGIN_COPY[app];
+    const snap = await db.collection('users').doc(user.uid).get();
+    const p = snap.exists ? Object.assign({}, snap.data(), { id: user.uid }) : null;
+    if (!p) { await auth.signOut(); return { err: 'A senha está certa, mas este acesso ainda não foi liberado no sistema. Peça ao administrador para criar o seu acesso em Gestão > Acessos.' }; }
+    if (!appRoles(app).includes(p.role)) { await auth.signOut(); return { err: app === 'gestao' ? 'Este acesso é do app das famílias e da equipe de sala, não da Gestão.' : 'Este acesso é da Gestão. Entre pelo endereço da Gestão (gestao.html).' }; }
+    if (p.active === false) { await auth.signOut(); return { err: p.pending ? 'Seu cadastro ainda aguarda a autorização do administrador.' : 'Esta conta está desativada. Fale com a coordenação.' }; }
+    adopt(p);
+    return { user: p };
+  }
+
+  // entrar com a conta Google
+  C.loginGoogle = async function (app) {
+    await readyPromise;
+    loggingIn = true;
+    try {
+      const prov = new firebase.auth.GoogleAuthProvider(); prov.setCustomParameters({ prompt: 'select_account' });
+      const cred = await auth.signInWithPopup(prov), u = cred.user, email = String(u.email || '').toLowerCase();
+      const snap = await db.collection('users').doc(u.uid).get();
+      if (!snap.exists) {
+        let inv = null;
+        if (email && u.emailVerified) { try { const g = await db.collection('invites').doc(email).get(); if (g.exists) inv = g.data(); } catch (e) { /* sem convite */ } }
+        if (inv) {
+          const prof = { id: u.uid, role: inv.role, name: String(inv.name || u.displayName || email).slice(0, 80), login: email, phone: String(inv.phone || ''), active: true, fam: String(inv.fam || ''), ae: email };
+          if (inv.role === 'tia') prof.tia = String(inv.tia || '');
+          await db.collection('users').doc(u.uid).set(prof);
+          db.collection('invites').doc(email).delete().catch(() => {});
+        } else if (app === 'gestao') {
+          await auth.signOut(); return { err: 'Este e-mail (' + email + ') não tem acesso à Gestão. Peça ao administrador para criar o seu acesso com este e-mail.' };
+        } else {
+          await db.collection('users').doc(u.uid).set({ id: u.uid, role: 'tia', name: String(u.displayName || email).slice(0, 80), login: email, active: false, pending: true, tia: '', fam: '' });
+          await auth.signOut(); return { info: 'Pedido enviado! Quando a coordenação autorizar, é só entrar com o Google de novo.' };
+        }
+      }
+      return await afterAuth(u, app);
+    } catch (e) {
+      if (e && /popup-closed-by-user|cancelled-popup-request/.test(e.code || '')) return { cancelled: true };
+      return { err: msg(e) || 'Não foi possível entrar com o Google.' };
     } finally { loggingIn = false; }
   };
 
@@ -362,6 +402,14 @@
     if (!me || (role === 'pais' ? !['recepcao', 'coord', 'admin'].includes(me.role) : me.role !== 'admin')) throw new Error('Você não tem permissão para criar este acesso.');
     if (!name) throw new Error('Informe o nome.');
     if (role === 'pais' && digits(d.phone).length < 8) throw new Error('Informe um telefone válido, com DDD.');
+    if (d.google) {
+      const gm = normLogin(d.login);
+      if (!/^\S+@\S+\.\S+$/.test(gm)) throw new Error('Para entrar com Google, informe o e-mail da conta Google da pessoa.');
+      if (await loginTaken(gm)) throw new Error('Já existe um acesso com este e-mail.');
+      const inv = { email: gm, role, name, phone: role === 'pais' ? String(d.phone).slice(0, 30) : '', fam: role === 'pais' ? String(d.fam) : (d.fam ? String(d.fam) : ''), tia: role === 'tia' ? String(d.tia) : '', at: Date.now() };
+      await db.collection('invites').doc(gm).set(inv);
+      return { google: true, login: gm };
+    }
     const nl = normLogin(role === 'pais' ? (d.login || d.phone) : d.login), bad = checkLogin(nl);
     if (bad) throw new Error(bad);
     const pass = d.pass ? String(d.pass) : genPass();
@@ -443,6 +491,7 @@
     if (name === 'resetPassword') return resetPassword(data);
     if (name === 'updateAccount') return updateAccount(data);
     if (name === 'deleteAccount') return deleteAccount(data);
+    if (name === 'deleteInvite') { await db.collection('invites').doc(String(data.email)).delete(); return { ok: true }; }
     if (name === 'authorize') {
       if (!C.profile || C.profile.role !== 'admin') throw new Error('Só o administrador autoriza cadastros.');
       await db.collection('users').doc(data.uid).update({ active: true, pending: false, tia: String(data.tia), fam: data.fam ? String(data.fam) : '' }); return { ok: true };

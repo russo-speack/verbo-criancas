@@ -446,3 +446,7 @@ tr.edr td, tr.edr:hover td { background: var(--bg); }
   .tbl td select { max-width: 100%; flex: 1 1 140px; }
 }
 .sheet .form { border: 0; box-shadow: none; padding: 0; background: transparent; }
+
+.or { display: flex; align-items: center; gap: var(--s3); color: var(--muted); font-size: 13px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.gbtn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s3); background: #fff; }

@@ -23,6 +23,8 @@ service cloud.firestore {
     function str(v, n) { return v is string && v.size() <= n; }
     function openNow() { return get(/databases/$(db)/documents/config/main).data.get('open', true) == true; }
 
+    function invitePath() { return /databases/$(db)/documents/invites/$(request.auth.token.email); }
+
     // Primeiro acesso: enquanto config/main não existe, o primeiro administrador pode se criar.
     function configPath() { return /databases/$(db)/documents/config/main; }
     function bootstrapping() {
@@ -33,6 +35,13 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn() && request.auth.uid == uid || isStaff();
       allow create: if (bootstrapping() && request.auth.uid == uid && request.resource.data.role == 'admin' && request.resource.data.active == true)
+        // entrada com Google: a pessoa assume o convite criado pela coordenação para o e-mail dela (mesmo perfil, sem ganhar poderes)
+        || (authed() && request.auth.uid == uid && request.auth.token.email_verified == true && exists(invitePath())
+            && request.resource.data.keys().hasOnly(['id', 'role', 'name', 'login', 'phone', 'active', 'fam', 'tia', 'ae'])
+            && request.resource.data.id == uid && request.resource.data.active == true
+            && request.resource.data.role == get(invitePath()).data.role
+            && request.resource.data.get('fam', '') == get(invitePath()).data.get('fam', '')
+            && request.resource.data.get('tia', '') == get(invitePath()).data.get('tia', ''))
         || (isAdmin() && request.resource.data.id == uid && request.resource.data.active == true)
         || (isStaff() && request.resource.data.id == uid && request.resource.data.role == 'pais' && request.resource.data.active == true)
         // tia ou tio se cadastra sozinho, mas a conta nasce desativada e pendente até o administrador autorizar
@@ -49,6 +58,15 @@ service cloud.firestore {
             && (!changed().hasAny(['prefs']) || (request.resource.data.prefs.keys().hasOnly(['fotos']) && request.resource.data.prefs.fotos is bool))
             && (!changed().hasAny(['must']) || request.resource.data.must == false)
             && (!changed().hasAny(['consent']) || request.resource.data.consent is number));
+    }
+
+    // ---- convites para entrar com Google: o id é o e-mail da pessoa ----
+    match /invites/{email} {
+      allow get: if isStaff() || (authed() && request.auth.token.email == email && request.auth.token.email_verified == true);
+      allow list: if isStaff();
+      allow create, update: if (isAdmin() || (isStaff() && request.resource.data.role == 'pais'))
+        && request.resource.data.keys().hasOnly(['email', 'role', 'name', 'phone', 'fam', 'tia', 'at']) && request.resource.data.email == email;
+      allow delete: if isStaff() || (authed() && request.auth.token.email == email);
     }
 
     // ---- "login" digitado (telefone, e-mail ou usuário) -> conta de acesso. Lê-se um por vez; não dá para listar.

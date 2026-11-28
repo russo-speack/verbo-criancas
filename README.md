@@ -164,3 +164,9 @@ Como funciona: o aparelho dos pais se inscreve e guarda a inscrição no Firesto
 - Quem ativa as notificações (na primeira tela depois do login ou em Perfil) fica inscrito neste aparelho. Dali em diante, os avisos chegam **com o app fechado e o celular bloqueado**, desde que o servidor de avisos (Worker do Cloudflare) esteja publicado e `vapidPublicKey` e `pushUrl` estejam preenchidos em `firebase-config.js`.
 - **Famílias** recebem os avisos da equipe. **Tias e tios** (e a gestão) também ativam e recebem: quando a família toca em "Estou indo", a equipe recebe a notificação.
 - Publique de novo o `firestore.rules` e o `worker/push-worker.js` (a regra de aparelhos e o Worker mudaram).
+
+## Login com Google e modelos de e-mail (28/11/2026)
+- Botão "Entrar com Google" nas telas de login. O admin marca "Entra com a conta Google" em "Novo acesso" ou "Nova família"; a pessoa toca no botão e entra. E-mails Google desconhecidos no app das famílias viram pedido pendente em Gestão > Acessos.
+- Republicar `firestore.rules` (regras de `invites`).
+- Firebase > Authentication > Configurações > Domínios autorizados: incluir `russo-speack.github.io`.
+- `modelos-email.html`: modelos de e-mail com a marca para colar em Authentication > Modelos.
