@@ -254,7 +254,8 @@
       if (!cred) throw lastErr;
       const snap = await db.collection('users').doc(cred.user.uid).get();
       const p = snap.exists ? Object.assign({}, snap.data(), { id: cred.user.uid }) : null;
-      if (!p || !appRoles(app).includes(p.role)) { await auth.signOut(); return { err: copy.wrong }; }
+      if (!p) { await auth.signOut(); return { err: 'A senha está certa, mas este acesso ainda não foi liberado no sistema. Peça ao administrador para criar o seu acesso em Gestão > Acessos.' }; }
+      if (!appRoles(app).includes(p.role)) { await auth.signOut(); return { err: app === 'gestao' ? 'Este acesso é do app das famílias e da equipe de sala, não da Gestão.' : 'Este acesso é da Gestão. Entre pelo endereço da Gestão (gestao.html).' }; }
       if (p.active === false) { await auth.signOut(); return { err: p.pending ? 'Seu cadastro ainda aguarda a autorização do administrador.' : 'Esta conta está desativada. Fale com a coordenação.' }; }
       adopt(p);
       return { user: p };
@@ -284,7 +285,16 @@
       await auth.signOut();
       return { ok: true };
     } catch (e) {
-      if (e && e.code === 'auth/email-already-in-use') return { err: 'Já existe um cadastro com este e-mail. Se já foi autorizado, volte e entre com a sua senha.' };
+      if (e && e.code === 'auth/email-already-in-use') {
+        // login antigo no Firebase, sem perfil no sistema (por exemplo, depois de limpar o banco): reaproveita se a senha confere
+        try {
+          const cred = await auth.signInWithEmailAndPassword(email, pass);
+          const had = await db.collection('users').doc(cred.user.uid).get();
+          if (!had.exists) { await db.collection('users').doc(cred.user.uid).set({ id: cred.user.uid, role: 'tia', name, login: email, active: false, pending: true, tia: '', fam: '' }); await auth.signOut(); return { ok: true }; }
+          await auth.signOut();
+          return { err: 'Já existe um cadastro com este e-mail. Se já foi autorizado, volte e entre com a sua senha.' };
+        } catch (e2) { return { err: 'Já existe um login com este e-mail e a senha digitada não confere. Peça ao administrador para criar o seu acesso em Gestão > Acessos.' }; }
+      }
       return { err: msg(e) || 'Não foi possível enviar o cadastro.' };
     } finally { loggingIn = false; }
   };
