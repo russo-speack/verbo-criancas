@@ -98,6 +98,7 @@
 
   function denied(col, e) {
     console.warn('Firestore', col, e && e.code);
+    if (col === 'invites' || col === 'audit') return; // opcionais: regras antigas não devem derrubar o login
     if (e && e.code === 'permission-denied' && !C.anon && C.profile) C.kick('Seu acesso foi encerrado. Fale com a coordenação.');
   }
 
