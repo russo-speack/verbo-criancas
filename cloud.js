@@ -578,24 +578,24 @@
   };
 
   // pede ao servidor de avisos para enviar a notificação aos aparelhos encontrados
-  async function sendPush(snap, text) {
+  async function sendPush(snap, text, title) {
     if (!snap || snap.empty) return;
     const items = snap.docs.map(d => { try { return { id: d.id, sub: JSON.parse(d.data().sub) }; } catch (e) { return null; } }).filter(Boolean);
     if (!items.length) return;
-    const r = await fetch(cfg.pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await auth.currentUser.getIdToken() }, body: JSON.stringify({ subs: items.map(x => x.sub), title: 'Verbo Crianças', body: text, url: './' }) });
+    const r = await fetch(cfg.pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await auth.currentUser.getIdToken() }, body: JSON.stringify({ subs: items.map(x => x.sub), title: title, body: text, url: './' }) });
     const out = await r.json();
     (out.dead || []).forEach(ep => { const it = items.find(x => x.sub.endpoint === ep); if (it) db.collection('pushsubs').doc(it.id).delete().catch(() => {}); });
   }
   // a equipe (ou a gestão) avisa a família
   C.pushAlert = async function (alert) {
     if (!cfg.pushUrl || !auth.currentUser || !alert || !alert.fam) return;
-    try { await sendPush(await db.collection('pushsubs').where('fam', '==', alert.fam).get(), alert.text); }
+    try { await sendPush(await db.collection('pushsubs').where('fam', '==', alert.fam).get(), alert.text, 'Aviso da sala'); }
     catch (e) { console.warn('Aviso por push não enviado', e); }
   };
   // a família responde "estou indo": a equipe recebe a notificação
   C.pushStaff = async function (text) {
     if (!cfg.pushUrl || !auth.currentUser) return;
-    try { await sendPush(await db.collection('pushsubs').where('staff', '==', true).get(), text); }
+    try { await sendPush(await db.collection('pushsubs').where('staff', '==', true).get(), text, 'Família a caminho'); }
     catch (e) { console.warn('Aviso à equipe não enviado', e); }
   };
   C.pushState = () => (window.Notification ? Notification.permission : 'unsupported');
