@@ -357,10 +357,15 @@
     const pass = d.pass ? String(d.pass) : genPass();
     if (pass.length < 8) throw new Error('A senha precisa ter pelo menos 8 caracteres.');
     if (await loginTaken(nl)) throw new Error('Já existe um acesso com este login.');
-    const ae = nl.includes('@') ? nl : synthEmail();
+    let ae = nl.includes('@') ? nl : synthEmail();
     let uid;
     try { uid = await authCreate(ae, pass); }
-    catch (e) { throw new Error(e.code === 'auth/email-already-in-use' ? 'Já existe um acesso com este login.' : msg(e)); }
+    catch (e) {
+      if (e.code !== 'auth/email-already-in-use') throw new Error(msg(e));
+      // sobrou um login antigo no Firebase (sem perfil no app): usa um login interno novo; o login digitado continua o mesmo
+      ae = synthEmail();
+      try { uid = await authCreate(ae, pass); } catch (e2) { throw new Error(msg(e2)); }
+    }
     const profile = { id: uid, role, name, login: nl, phone: role === 'pais' ? String(d.phone).slice(0, 30) : '', active: true, ae, must: d.must !== false };
     if (role === 'pais') profile.fam = String(d.fam);
     if (role === 'tia') { profile.tia = String(d.tia); profile.fam = d.fam ? String(d.fam) : ''; }
