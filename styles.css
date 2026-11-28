@@ -172,8 +172,8 @@ textarea { line-height: 1.4; resize: vertical; }
 .acontent { display: grid; gap: var(--s5); min-width: 0; }
 .acontent .head { margin: 0; }
 .acontent > h2 { margin-bottom: calc(var(--s3) * -1); }
-.rcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--s3); }
-.rcards.rooms { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.rcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: var(--s3); }
+.rcards.rooms { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }
 .rc { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s4); display: grid; gap: var(--s2); align-content: start; min-width: 0; }
 .rc label { display: grid; gap: var(--s1); font-size: 14px; font-weight: 600; color: var(--muted); }
 .occ { height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; }
@@ -195,7 +195,7 @@ th { font-family: var(--font-display); font-size: 13px; color: var(--navy); text
 
 /* janelas e avisos */
 .overlay { position: fixed; inset: 0; background: rgba(11, 31, 58, .55); display: flex; align-items: flex-end; justify-content: center; z-index: 20; padding: 0 max(0px, env(safe-area-inset-left, 0px)) 0 max(0px, env(safe-area-inset-right, 0px)); }
-.sheet { background: var(--surface); width: 100%; max-width: 520px; border-radius: 18px 18px 0 0; padding: var(--s5) var(--s4) calc(var(--s5) + env(safe-area-inset-bottom, 0px)); display: grid; gap: var(--s4); max-height: 90%; overflow-y: auto; }
+.sheet { background: var(--surface); width: 100%; max-width: 520px; border-radius: 18px 18px 0 0; padding: var(--s5) var(--s4) calc(var(--s5) + env(safe-area-inset-bottom, 0px)); display: grid; gap: var(--s4); max-height: 92vh; max-height: 92dvh; overscroll-behavior: contain; overflow-y: auto; }
 @media (min-width: 640px) { .overlay { align-items: center; } .sheet { border-radius: 18px; } }
 .quick { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .quick button { min-height: 44px; border: 1px solid var(--field); background: var(--surface); border-radius: 999px; padding: 0 var(--s4); font-family: var(--font-display); font-weight: 700; font-size: 14px; color: var(--navy); }
@@ -219,7 +219,6 @@ th { font-family: var(--font-display); font-size: 13px; color: var(--navy); text
 .form.inline { display: grid; gap: var(--s3); }
 .tbl td, .tbl th { overflow-wrap: anywhere; }
 .tbl table { min-width: 0; width: 100%; }
-@media (max-width: 640px) { .tbl table { min-width: 640px; } }
 
 /* ===== três apps ===== */
 /* famílias e equipe: tela cheia no celular, coluna central no computador */
@@ -332,9 +331,9 @@ body.gestao { padding: 0; }
 .suser { margin-top: auto; display: grid; gap: var(--s2); border-top: 1px solid rgba(255, 255, 255, .2); padding-top: var(--s4); }
 .suser small { display: block; color: #cfe0f5; }
 .suser .btn { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .5); justify-self: start; }
-.smain { padding: var(--s5) var(--s6); display: grid; gap: var(--s5); align-content: start; min-width: 0; max-width: 1240px; width: 100%; }
+.smain { padding: var(--s5) var(--s6); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s5); align-content: start; min-width: 0; max-width: 1240px; width: 100%; }
 .smain .head { margin: 0; }
-.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--s4); }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--s4); }
 .stat.warn { background: var(--coral-soft); border-color: var(--coral); }
 .stat.warn b { color: var(--coral-ink); }
 .stats { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
@@ -352,7 +351,7 @@ body.gestao { padding: 0; }
 tbody tr:hover td { background: #f7fafd; }
 .tbl select { min-width: 150px; }
 tr.edr td, tr.edr:hover td { background: var(--bg); }
-.edgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--s5); }
+.edgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: var(--s5); }
 .edgrid .form { box-shadow: none; margin-top: var(--s3); }
 .kmini { display: flex; gap: var(--s2); align-items: center; padding: 2px 0; }
 .kmini > span { display: grid; gap: 2px; justify-items: start; }
@@ -394,3 +393,56 @@ tr.edr td, tr.edr:hover td { background: var(--bg); }
 .logo, .logo.st { font-size: 28px; flex-direction: column; }
 .logo .line, .logo.st .line { flex-direction: row; align-items: baseline; gap: .3em; }
 .logo .lc, .logo.st .lc { font-size: .72em; }
+
+/* ===== celular: gestão compacta, tabelas viram cartões ===== */
+.prow2 { display: grid; gap: var(--s3); padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.prow2 label { display: grid; gap: var(--s1); font-size: 14px; font-weight: 600; color: var(--muted); min-width: 0; }
+.prow2 select { width: 100%; }
+.pills { display: flex; flex-wrap: wrap; gap: var(--s2); }
+@media (min-width: 701px) { .prow2 { grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)) auto; align-items: end; } }
+@media (max-width: 860px) {
+  .side { position: sticky; top: 0; z-index: 10; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2) var(--s3); padding: calc(var(--s2) + env(safe-area-inset-top, 0px)) max(var(--s3), env(safe-area-inset-right, 0px)) var(--s2) max(var(--s3), env(safe-area-inset-left, 0px)); }
+  .sbrand { display: flex; align-items: center; gap: var(--s3); padding: 0; min-width: 0; }
+  .sbrand small { font-size: 11px; }
+  .suser { grid-column: 2; grid-row: 1; justify-content: end; }
+  .suser strong { display: none; }
+  .suser .btn { min-height: 34px; font-size: 13px; padding: 0 var(--s3); }
+  .side nav { grid-column: 1 / -1; grid-row: 2; display: flex; overflow-x: auto; gap: 6px; padding-bottom: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .side nav::-webkit-scrollbar { display: none; }
+  .side nav button { min-height: 38px; padding: 0 var(--s3); gap: 6px; font-size: 14px; border-radius: 999px; }
+  .side nav button svg { width: 18px; height: 18px; }
+  .smain { padding: var(--s4) max(var(--s3), env(safe-area-inset-left, 0px)) calc(var(--s6) + env(safe-area-inset-bottom, 0px)); gap: var(--s4); }
+  .smain h1 { font-size: 24px; }
+  .head .btn { width: 100%; }
+}
+@media (max-width: 700px) {
+  .tools input[type="text"] { flex: 1 1 100%; max-width: none; }
+  .tbl { border: 0; background: transparent; overflow: visible; }
+  .tbl table, .tbl tbody, .tbl tr, .tbl td { display: block; width: 100%; min-width: 0; }
+  .tbl thead { display: none; }
+  .tbl tr { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s2) var(--s3); margin-bottom: var(--s3); }
+  .tbl td { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); padding: 8px 0; border-bottom: 1px dashed var(--line); text-align: right; }
+  .tbl td:last-child { border-bottom: 0; }
+  .tbl td[data-l]::before { content: attr(data-l); font-family: var(--font-display); font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; text-align: left; flex: 0 0 auto; }
+  .tbl td:first-child { justify-content: flex-start; text-align: left; font-size: 17px; }
+  .tbl td:first-child::before { display: none; }
+  .tbl td .acts { justify-content: flex-end; }
+  .tbl td .acts .btn { flex: 1 1 auto; }
+  .tbl td:has(.acts):last-child { display: block; }
+  .tbl td:has(.acts):last-child::before { display: none; }
+  .tbl td:has(.acts):last-child .acts { justify-content: stretch; }
+  .tbl tbody tr:hover td { background: transparent; }
+  tr.edr { padding: var(--s3); }
+  tr.edr td { display: block; text-align: left; }
+  .tbl select { min-width: 0; max-width: 60%; }
+  .tbl .kmini { text-align: left; }
+  .chart { gap: var(--s2); height: 200px; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .tbl td:has(.kmini) { display: grid; gap: var(--s2); text-align: left; justify-content: stretch; }
+  .tbl td:has(.kmini)::before { display: block; }
+  .tbl td:has(select) { flex-wrap: wrap; }
+  .tbl td select { max-width: 100%; flex: 1 1 140px; }
+}
+.sheet .form { border: 0; box-shadow: none; padding: 0; background: transparent; }

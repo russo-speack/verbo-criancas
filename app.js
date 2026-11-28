@@ -723,8 +723,16 @@ function renderSheet() {
     '<div class="actions"><button type="button" class="btn primary" data-confirm>Confirmar saída</button><button type="button" class="btn" data-cancel>Cancelar</button></div></div></div>';
 }
 
+// no celular a tabela vira lista de cartões: cada célula ganha o nome da coluna
+function labelTables() {
+  document.querySelectorAll('.tbl table').forEach(t => {
+    const h = Array.from(t.querySelectorAll('thead th')).map(x => x.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach(tr => Array.from(tr.children).forEach((td, i) => { if (td.tagName === 'TD' && td.colSpan === 1 && h[i]) td.dataset.l = h[i]; }));
+  });
+}
 function render() {
   $('#app').innerHTML = MODE === 'gestao' ? renderGestao() : MODE === 'visitante' ? renderVisitor() : renderFamilia();
+  labelTables();
   $('#layer').innerHTML = renderSheet();
   if (cloudOn()) Cloud.sync();
 }
@@ -1143,8 +1151,8 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'tq') { state.t.q = e.target.value; render(); const el = $('#tq'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } return; }
-  if (e.target.id === 'g-q') { state.gq = e.target.value; $('#flist').innerHTML = famTable(); }
-  if (e.target.id === 'a-q') { state.aq = e.target.value; $('#alist').innerHTML = acessosTable(); }
+  if (e.target.id === 'g-q') { state.gq = e.target.value; $('#flist').innerHTML = famTable(); labelTables(); }
+  if (e.target.id === 'a-q') { state.aq = e.target.value; $('#alist').innerHTML = acessosTable(); labelTables(); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.sheet) { state.sheet = null; render(); } });
 
