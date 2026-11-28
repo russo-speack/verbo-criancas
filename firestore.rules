@@ -139,11 +139,16 @@ service cloud.firestore {
 
     // ---- aparelhos dos pais inscritos nos avisos ----
     match /pushsubs/{id} {
-      allow read: if isStaff() || isTia();
-      allow create: if isPais() && request.resource.data.owner == request.auth.uid && request.resource.data.fam == myFam()
-        && request.resource.data.keys().hasOnly(['fam', 'owner', 'sub', 'at']) && str(request.resource.data.sub, 3000);
-      allow update: if isPais() && resource.data.owner == request.auth.uid && request.resource.data.owner == request.auth.uid && request.resource.data.fam == myFam()
-        && request.resource.data.keys().hasOnly(['fam', 'owner', 'sub', 'at']) && str(request.resource.data.sub, 3000);
+      // aparelhos inscritos nos avisos: famílias (fam) e equipe (staff). Os pais leem só os aparelhos da equipe, para avisar "estou indo".
+      function okSub() {
+        return request.resource.data.keys().hasOnly(['fam', 'owner', 'sub', 'at', 'staff']) && str(request.resource.data.sub, 3000)
+          && request.resource.data.owner == request.auth.uid
+          && request.resource.data.get('fam', '') == me().get('fam', '')
+          && (request.resource.data.get('staff', false) == false || isTia() || isStaff());
+      }
+      allow read: if isStaff() || isTia() || (isPais() && resource.data.get('staff', false) == true);
+      allow create: if (isPais() || isTia() || isStaff()) && okSub();
+      allow update: if (isPais() || isTia() || isStaff()) && resource.data.owner == request.auth.uid && okSub();
       allow delete: if isStaff() || isTia() || (isPais() && resource.data.owner == request.auth.uid);
     }
 

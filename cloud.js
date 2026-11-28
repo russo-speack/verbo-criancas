@@ -204,7 +204,7 @@
     if (C.app === 'gestao') { state.g = 'painel'; state.gform = false; state.eform = false; state.aform = false; state.gq = ''; state.notice = null; }
     listen(p);
     state.mode = 'equipe';
-    if (p.fam && window.Notification && Notification.permission === 'granted') subscribePush().catch(() => {});
+    if (window.Notification && Notification.permission === 'granted') subscribePush().catch(() => {});
     render();
   }
 
@@ -266,7 +266,7 @@
   // ao sair, este aparelho deixa de receber os avisos da família (outra pessoa pode entrar nele depois)
   async function dropPushDoc() {
     try {
-      if (!db || !C.profile || !C.profile.fam || !('serviceWorker' in navigator)) return;
+      if (!db || !C.profile || !('serviceWorker' in navigator)) return;
       const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription();
       if (sub) await db.collection('pushsubs').doc(await sha(sub.endpoint)).delete();
     } catch (e) { /* sem inscrição ou sem permissão */ }
@@ -495,10 +495,10 @@
 
   // inscreve este aparelho para receber avisos mesmo com o app fechado
   async function subscribePush() {
-    if (!pushReady() || !C.profile || !C.profile.fam) return false;
+    if (!pushReady() || !C.profile) return false;
     const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; swReg = reg;
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(cfg.vapidPublicKey) });
-    await db.collection('pushsubs').doc(await sha(sub.endpoint)).set({ fam: C.profile.fam, owner: C.profile.id, sub: JSON.stringify(sub.toJSON()), at: Date.now() });
+    await db.collection('pushsubs').doc(await sha(sub.endpoint)).set({ fam: C.profile.fam || '', owner: C.profile.id, sub: JSON.stringify(sub.toJSON()), at: Date.now(), staff: C.profile.role !== 'pais' });
     return true;
   }
 
@@ -512,17 +512,26 @@
     return { ok: true, closed };
   };
 
-  // a tia (ou a gestão) pede ao servidor de avisos para notificar a família
+  // pede ao servidor de avisos para enviar a notificação aos aparelhos encontrados
+  async function sendPush(snap, text) {
+    if (!snap || snap.empty) return;
+    const items = snap.docs.map(d => { try { return { id: d.id, sub: JSON.parse(d.data().sub) }; } catch (e) { return null; } }).filter(Boolean);
+    if (!items.length) return;
+    const r = await fetch(cfg.pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await auth.currentUser.getIdToken() }, body: JSON.stringify({ subs: items.map(x => x.sub), title: 'Verbo Crianças', body: text, url: './' }) });
+    const out = await r.json();
+    (out.dead || []).forEach(ep => { const it = items.find(x => x.sub.endpoint === ep); if (it) db.collection('pushsubs').doc(it.id).delete().catch(() => {}); });
+  }
+  // a equipe (ou a gestão) avisa a família
   C.pushAlert = async function (alert) {
     if (!cfg.pushUrl || !auth.currentUser || !alert || !alert.fam) return;
-    try {
-      const snap = await db.collection('pushsubs').where('fam', '==', alert.fam).get();
-      if (snap.empty) return;
-      const items = snap.docs.map(d => ({ id: d.id, sub: JSON.parse(d.data().sub) }));
-      const r = await fetch(cfg.pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await auth.currentUser.getIdToken() }, body: JSON.stringify({ subs: items.map(x => x.sub), title: 'Verbo Crianças', body: alert.text, url: './' }) });
-      const out = await r.json();
-      (out.dead || []).forEach(ep => { const it = items.find(x => x.sub.endpoint === ep); if (it) db.collection('pushsubs').doc(it.id).delete().catch(() => {}); });
-    } catch (e) { console.warn('Aviso por push não enviado', e); }
+    try { await sendPush(await db.collection('pushsubs').where('fam', '==', alert.fam).get(), alert.text); }
+    catch (e) { console.warn('Aviso por push não enviado', e); }
+  };
+  // a família responde "estou indo": a equipe recebe a notificação
+  C.pushStaff = async function (text) {
+    if (!cfg.pushUrl || !auth.currentUser) return;
+    try { await sendPush(await db.collection('pushsubs').where('staff', '==', true).get(), text); }
+    catch (e) { console.warn('Aviso à equipe não enviado', e); }
   };
   C.pushState = () => (window.Notification ? Notification.permission : 'unsupported');
   C.pushClosed = () => pushReady();

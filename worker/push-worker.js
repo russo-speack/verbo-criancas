@@ -63,7 +63,22 @@ async function checkProfile(token, uid, projectId) {
   if (!r.ok) throw new Error('perfil');
   const f = (await r.json()).fields || {};
   const role = f.role && f.role.stringValue;
-  if (!(f.active && f.active.booleanValue === true) || !['tia', 'recepcao', 'coord', 'admin'].includes(role)) throw new Error('perfil');
+  if (!(f.active && f.active.booleanValue === true) || !['pais', 'tia', 'recepcao', 'coord', 'admin'].includes(role)) throw new Error('perfil');
+  return role;
+}
+
+// "estou indo" da família: só pode chegar a aparelhos marcados como da equipe (conferido no Firestore com o login de quem pediu)
+const sha32 = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(t))), b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+async function onlyStaffDevices(subs, token, projectId) {
+  const ok = await Promise.all(subs.map(async s => {
+    try {
+      const r = await fetch('https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(projectId) + '/databases/(default)/documents/pushsubs/' + await sha32(s.endpoint), { headers: { Authorization: 'Bearer ' + token } });
+      if (!r.ok) return false;
+      const f = (await r.json()).fields || {};
+      return !!(f.staff && f.staff.booleanValue === true);
+    } catch (e) { return false; }
+  }));
+  return subs.filter((s, i) => ok[i]);
 }
 
 /* Confere o login do Firebase de quem está pedindo */
@@ -100,10 +115,12 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (req.method !== 'POST') return out({ ok: true, name: 'verbo-criancas-push' });
     const token = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
-    try { const who = await verifyFirebaseToken(token, env.PROJECT_ID); await checkProfile(token, who.sub, env.PROJECT_ID); }
+    let role;
+    try { const who = await verifyFirebaseToken(token, env.PROJECT_ID); role = await checkProfile(token, who.sub, env.PROJECT_ID); }
     catch (e) { return out({ error: 'Não autorizado.' }, 401); }
     let d; try { d = await req.json(); } catch (e) { return out({ error: 'Pedido inválido.' }, 400); }
-    const subs = (Array.isArray(d.subs) ? d.subs : []).filter(s => s && s.endpoint && s.keys && s.keys.p256dh && s.keys.auth).slice(0, 20);
+    let subs = (Array.isArray(d.subs) ? d.subs : []).filter(s => s && s.endpoint && s.keys && s.keys.p256dh && s.keys.auth).slice(0, 20);
+    if (role === 'pais') subs = await onlyStaffDevices(subs, token, env.PROJECT_ID);
     const message = JSON.stringify({ title: String(d.title || 'Verbo Crianças').slice(0, 60), body: String(d.body || '').slice(0, 240), url: String(d.url || './#pais').slice(0, 100) });
     const results = await Promise.all(subs.map(s => sendOne(s, message, env).catch(() => ({ endpoint: s.endpoint, status: 0 }))));
     return out({ sent: results.filter(r => r.status >= 200 && r.status < 300).length, dead: results.filter(r => r.status === 404 || r.status === 410).map(r => r.endpoint) });

@@ -916,7 +916,7 @@ document.addEventListener('click', e => {
     log(tia().name, 'Check-out de ' + k.name + ' com ' + gn + (byCode ? ' (código conferido).' : ' (sem código, documento conferido).')); render();
     toast(k.name.split(' ')[0] + ' saiu com ' + gn); return;
   }
-  if (d.reply) { const a = state.alerts.find(x => x.id === d.reply); if (!a) return; a.reply = true; a.seen = true; render(); toast('A equipe foi avisada de que você está indo.'); return; }
+  if (d.reply) { const a = state.alerts.find(x => x.id === d.reply); if (!a) return; a.reply = true; a.seen = true; if (cloudOn()) { const rk = kid(a.kid); Cloud.pushStaff('A família de ' + rk.name.split(' ')[0] + ' está indo buscar.'); } render(); toast('A equipe foi avisada de que você está indo.'); return; }
 });
 document.addEventListener('submit', e => {
   const id = e.target.id;

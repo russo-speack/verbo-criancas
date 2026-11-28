@@ -158,3 +158,9 @@ Como funciona: o aparelho dos pais se inscreve e guarda a inscrição no Firesto
 - **Perfil:** a pessoa troca a própria senha informando a senha atual. O administrador troca a dele em Acessos > Alterar minha senha.
 - Como o plano gratuito não tem servidor, trocar a senha de outra pessoa cria um novo login interno e move o perfil para ele. O login digitado continua o mesmo. Por isso, "Esqueci minha senha" por e-mail só vale para contas que nunca tiveram a senha trocada pelo administrador. Nos demais casos, o administrador define uma nova senha.
 - **Publique de novo o `firestore.rules`** (há uma coleção nova, `logins`, e a regra de perfil mudou).
+
+## Avisos com o app fechado, para famílias e equipe (28/11/2026)
+
+- Quem ativa as notificações (na primeira tela depois do login ou em Perfil) fica inscrito neste aparelho. Dali em diante, os avisos chegam **com o app fechado e o celular bloqueado**, desde que o servidor de avisos (Worker do Cloudflare) esteja publicado e `vapidPublicKey` e `pushUrl` estejam preenchidos em `firebase-config.js`.
+- **Famílias** recebem os avisos da equipe. **Tias e tios** (e a gestão) também ativam e recebem: quando a família toca em "Estou indo", a equipe recebe a notificação.
+- Publique de novo o `firestore.rules` e o `worker/push-worker.js` (a regra de aparelhos e o Worker mudaram).
