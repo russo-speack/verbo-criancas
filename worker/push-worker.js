@@ -6,7 +6,7 @@
      VAPID_PUBLIC    chave pública gerada em chaves.html
      VAPID_PRIVATE   chave privada gerada em chaves.html (guarde como Secret)
      VAPID_SUBJECT   mailto:seu-email@exemplo.com
-     ALLOWED_ORIGIN  endereço do site, ex.: https://russo-speack.github.io */
+     ALLOWED_ORIGIN  endereço(s) do site, separados por vírgula, ex.: https://russo-speack.github.io,https://verbo-criancas.seunome.workers.dev */
 
 const enc = new TextEncoder();
 const b64uToBytes = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
@@ -110,7 +110,8 @@ async function sendOne(sub, message, env) {
 
 export default {
   async fetch(req, env) {
-    const cors = { 'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', Vary: 'Origin' };
+    const allowed = String(env.ALLOWED_ORIGIN || '*').split(',').map(x => x.trim()).filter(Boolean), reqOrigin = req.headers.get('Origin') || '';
+    const cors = { 'Access-Control-Allow-Origin': allowed.includes('*') ? '*' : (allowed.includes(reqOrigin) ? reqOrigin : allowed[0]), 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', Vary: 'Origin' };
     const out = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: Object.assign({ 'Content-Type': 'application/json' }, cors) });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (req.method !== 'POST') return out({ ok: true, name: 'verbo-criancas-push' });
