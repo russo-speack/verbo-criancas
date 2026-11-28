@@ -149,3 +149,12 @@ Como funciona: o aparelho dos pais se inscreve e guarda a inscrição no Firesto
 - **Cadastro da equipe com autorização** e **dados de exemplo removidos** (veja acima).
 - **Estilo MyKids:** contagem de check-ins, em sala e check-outs; check-in fechado com horário de início ("Sente a paz desse lugar"); responsável com Ligar e WhatsApp; "Cuidados da criança"; transferência de sala; "Check-in realizado!".
 - **Publique de novo** o `firestore.rules` (passo 7) para valer o cadastro de equipe pendente e a troca de sala.
+
+## Gestão de acessos e primeiro acesso (28/11/2026)
+
+- **Gestão > Acessos > Editar login e senha:** o administrador muda nome, login (telefone, e-mail ou usuário), perfil e **define a senha que quiser** para qualquer família, tia ou tio. Também pode gerar uma senha, desativar, reativar ou excluir o acesso. Cada pessoa pode ter o login que você escolher.
+- Ao criar uma família ou um acesso, os campos **Login** e **Senha** são opcionais. Em branco, o sistema usa o telefone/e-mail e gera a senha.
+- **Primeiro acesso:** quem entra com senha provisória cria a própria senha, aceita o uso dos dados (LGPD), e depois vê o convite para ativar as notificações e instalar o aplicativo. A Gestão pede só a senha e o aceite.
+- **Perfil:** a pessoa troca a própria senha informando a senha atual. O administrador troca a dele em Acessos > Alterar minha senha.
+- Como o plano gratuito não tem servidor, trocar a senha de outra pessoa cria um novo login interno e move o perfil para ele. O login digitado continua o mesmo. Por isso, "Esqueci minha senha" por e-mail só vale para contas que nunca tiveram a senha trocada pelo administrador. Nos demais casos, o administrador define uma nova senha.
+- **Publique de novo o `firestore.rules`** (há uma coleção nova, `logins`, e a regra de perfil mudou).

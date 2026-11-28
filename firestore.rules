@@ -44,9 +44,17 @@ service cloud.firestore {
       allow delete: if isAdmin();
       allow update: if isAdmin()
         || (isStaff() && resource.data.role == 'pais' && changed().hasOnly(['active', 'replaced']))
-        // a própria pessoa registra o consentimento de fotos
-        || (active() && request.auth.uid == uid && changed().hasOnly(['prefs'])
-            && request.resource.data.prefs.keys().hasOnly(['fotos']) && request.resource.data.prefs.fotos is bool);
+        // a própria pessoa: consentimento de fotos, aceite dos termos e fim do "trocar senha no primeiro acesso"
+        || (active() && request.auth.uid == uid && changed().hasOnly(['prefs', 'must', 'consent'])
+            && (!changed().hasAny(['prefs']) || (request.resource.data.prefs.keys().hasOnly(['fotos']) && request.resource.data.prefs.fotos is bool))
+            && (!changed().hasAny(['must']) || request.resource.data.must == false)
+            && (!changed().hasAny(['consent']) || request.resource.data.consent is number));
+    }
+
+    // ---- "login" digitado (telefone, e-mail ou usuário) -> conta de acesso. Lê-se um por vez; não dá para listar.
+    match /logins/{key} {
+      allow get: if true;
+      allow create, update, delete: if isStaff() && key.matches('[0-9a-f]{32}');
     }
 
     // ---- abertura do check-in, contagem por sala e histórico (lido até por visitantes) ----

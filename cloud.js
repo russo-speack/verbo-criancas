@@ -16,6 +16,11 @@
 
   const digits = s => String(s || '').replace(/\D/g, '');
   const normPhone = ph => { const d = digits(ph); return (d.length > 11 && d.startsWith('55')) ? d.slice(2) : d; };
+  // o "login" que a pessoa digita pode ser telefone, e-mail ou um nome de usuário; todos viram uma chave única
+  const normLogin = x => { x = String(x || '').trim(); if (x.includes('@')) return x.toLowerCase(); if (/^[\d\s()+.-]+$/.test(x) && digits(x).length >= 8) return normPhone(x); return x.toLowerCase().replace(/\s+/g, ''); };
+  const loginDoc = async x => db.collection('logins').doc(await sha('login:' + normLogin(x)));
+  const synthEmail = () => 'u' + Array.from(crypto.getRandomValues(new Uint8Array(9)), b => (b % 36).toString(36)).join('') + '@acesso.verbo.app';
+  const authEmailOf = u => u.ae || (u.role === 'pais' && !u.login ? phoneEmail(u.phone, u.ver || 0) : String(u.login || '').toLowerCase());
   const phoneEmail = (ph, v) => 'p' + normPhone(ph) + (v ? 'v' + v : '') + '@pais.verbo.app';
   const stable = o => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v)) ? Object.keys(v).sort().reduce((a, x) => { if (v[x] !== undefined) a[x] = v[x]; return a; }, {}) : v);
   const COLS = () => ({ rooms: ROOMS, tias: TIAS, families: FAMS, kids: KIDS, alerts: state.alerts, audit: state.audit, users: USERS, events: EVENTS });
@@ -235,11 +240,14 @@
   C.login = async function (app, id, pass) {
     await readyPromise;
     const copy = LOGIN_COPY[app];
-    const emails = id.includes('@') ? [id.toLowerCase()] : [0, 1, 2, 3, 4].map(v => phoneEmail(id, v));
+    const emails = [];
+    try { const m = await (await loginDoc(id)).get(); if (m.exists && m.data().email) emails.push(String(m.data().email)); } catch (e) { /* sem mapa: tenta os formatos antigos */ }
+    if (id.includes('@')) emails.push(id.toLowerCase()); else if (digits(id).length >= 8) [0, 1, 2, 3, 4].forEach(v => emails.push(phoneEmail(id, v)));
+    if (!emails.length) return { err: copy.wrong };
     loggingIn = true;
     try {
       let cred = null, lastErr = null;
-      for (const email of emails) {
+      for (const email of [...new Set(emails)]) {
         try { cred = await auth.signInWithEmailAndPassword(email, pass); break; }
         catch (e) { lastErr = e; if (!/invalid-credential|wrong-password|user-not-found/.test(e.code || '')) break; }
       }
@@ -331,39 +339,95 @@
     finally { sec.delete().catch(() => {}); }
   }
 
+  const STAFF_R = ['tia', 'recepcao', 'coord', 'admin'];
+  async function loginTaken(nl, selfUid) {
+    if (USERS.some(u => u.id !== selfUid && !u.replaced && normLogin(u.login || u.phone) === nl)) return true;
+    try { const m = await (await loginDoc(nl)).get(); if (m.exists && m.data().uid !== selfUid) return true; } catch (e) { /* sem mapa */ }
+    return false;
+  }
+  const checkLogin = nl => { if (!nl || nl.length < 3 || nl.length > 100) return 'Informe um login com pelo menos 3 caracteres.'; if (nl.includes('@') && !/^\S+@\S+\.\S+$/.test(nl)) return 'O e-mail informado não é válido.'; return ''; };
+
   async function createAccount(d) {
     const me = C.profile, role = d.role, name = String(d.name || '').trim().slice(0, 80);
     if (!me || (role === 'pais' ? !['recepcao', 'coord', 'admin'].includes(me.role) : me.role !== 'admin')) throw new Error('Você não tem permissão para criar este acesso.');
     if (!name) throw new Error('Informe o nome.');
-    let email, ver = Number(d.ver) || 0;
-    if (role === 'pais') { if (digits(d.phone).length < 8) throw new Error('Informe um telefone válido, com DDD.'); if (ver > 4) throw new Error('Este telefone já foi redefinido muitas vezes. Peça ao administrador para ajudar.'); email = phoneEmail(d.phone, ver); }
-    else { email = String(d.login || '').trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Informe um e-mail válido.'); }
-    const pass = genPass();
+    if (role === 'pais' && digits(d.phone).length < 8) throw new Error('Informe um telefone válido, com DDD.');
+    const nl = normLogin(role === 'pais' ? (d.login || d.phone) : d.login), bad = checkLogin(nl);
+    if (bad) throw new Error(bad);
+    const pass = d.pass ? String(d.pass) : genPass();
+    if (pass.length < 8) throw new Error('A senha precisa ter pelo menos 8 caracteres.');
+    if (await loginTaken(nl)) throw new Error('Já existe um acesso com este login.');
+    const ae = nl.includes('@') ? nl : synthEmail();
     let uid;
-    try { uid = await authCreate(email, pass); }
+    try { uid = await authCreate(ae, pass); }
     catch (e) { throw new Error(e.code === 'auth/email-already-in-use' ? 'Já existe um acesso com este login.' : msg(e)); }
-    const profile = { id: uid, role, name, login: role === 'pais' ? '' : email, phone: role === 'pais' ? String(d.phone).slice(0, 30) : '', active: true };
-    if (role === 'pais') { profile.fam = String(d.fam); if (ver) profile.ver = ver; }
+    const profile = { id: uid, role, name, login: nl, phone: role === 'pais' ? String(d.phone).slice(0, 30) : '', active: true, ae, must: d.must !== false };
+    if (role === 'pais') profile.fam = String(d.fam);
     if (role === 'tia') { profile.tia = String(d.tia); profile.fam = d.fam ? String(d.fam) : ''; }
+    const map = await loginDoc(nl);
+    try { await map.set({ email: ae, uid }); } catch (e) { await authDelete(ae, pass); throw new Error(msg(e)); }
     try { await db.collection('users').doc(uid).set(profile); }
-    catch (e) { await authDelete(email, pass); throw new Error(msg(e)); }
-    return { uid, pass, profile };
+    catch (e) { map.delete().catch(() => {}); await authDelete(ae, pass); throw new Error(msg(e)); }
+    return { uid, pass, profile, login: nl };
+  }
+
+  // o administrador muda nome, login, perfil e/ou senha de qualquer acesso
+  async function updateAccount(d) {
+    const me = C.profile;
+    if (!me || me.role !== 'admin') throw new Error('Só o administrador altera acessos.');
+    const u = USERS.find(x => x.id === d.uid);
+    if (!u) throw new Error('Acesso não encontrado.');
+    if (u.id === me.id) throw new Error('Use "Alterar minha senha" para a sua própria conta.');
+    const name = String(d.name || u.name).trim().slice(0, 80); if (!name) throw new Error('Informe o nome.');
+    const oldNl = normLogin(u.login || u.phone), nl = normLogin(d.login || oldNl), bad = checkLogin(nl);
+    if (bad) throw new Error(bad);
+    if (nl !== oldNl && await loginTaken(nl, u.id)) throw new Error('Já existe um acesso com este login.');
+    const role = (u.role !== 'pais' && STAFF_R.includes(d.role)) ? d.role : u.role;
+    if (d.pass && String(d.pass).length < 8) throw new Error('A senha precisa ter pelo menos 8 caracteres.');
+    const oldMap = await loginDoc(oldNl), newMap = await loginDoc(nl);
+    if (d.pass) {
+      // o Firebase não deixa trocar a senha de outra pessoa pelo app: cria o login novo e passa o perfil para ele
+      const ae = synthEmail(), nuid = await authCreate(ae, String(d.pass));
+      const prof = Object.assign({}, u, { id: nuid, name, login: nl, role, ae, must: d.must !== false, active: true });
+      ['pass', 'tokens', 'replaced'].forEach(k => delete prof[k]);
+      try { await db.collection('users').doc(nuid).set(prof); }
+      catch (e) { await authDelete(ae, String(d.pass)); throw new Error(msg(e)); }
+      await newMap.set({ email: ae, uid: nuid });
+      if (nl !== oldNl) await oldMap.delete().catch(() => {});
+      if (u.active === false) await db.collection('users').doc(nuid).update({ active: false }).catch(() => {});
+      await db.collection('users').doc(u.id).delete();
+      return { uid: nuid, login: nl, pass: String(d.pass) };
+    }
+    await db.collection('users').doc(u.id).update({ name, login: nl, role, must: d.must === true ? true : (u.must === true) });
+    await newMap.set({ email: authEmailOf(u), uid: u.id });
+    if (nl !== oldNl) await oldMap.delete().catch(() => {});
+    return { uid: u.id, login: nl };
+  }
+
+  async function deleteAccount(d) {
+    const me = C.profile;
+    if (!me || me.role !== 'admin') throw new Error('Só o administrador exclui acessos.');
+    const u = USERS.find(x => x.id === d.uid);
+    if (!u) throw new Error('Acesso não encontrado.');
+    if (u.id === me.id) throw new Error('Você não pode excluir a própria conta.');
+    try { const m = await loginDoc(u.login || u.phone); const g = await m.get(); if (g.exists && g.data().uid === u.id) await m.delete(); } catch (e) { /* sem mapa */ }
+    await db.collection('users').doc(u.id).delete();
+    return { ok: true };
   }
 
   async function resetPassword(d) {
     const t = USERS.find(u => u.id === d.uid);
     if (!t) throw new Error('Acesso não encontrado.');
-    if (t.role !== 'pais' && C.profile.role !== 'admin') throw new Error('Você não tem permissão.');
-    if (t.role !== 'pais') { await auth.sendPasswordResetEmail(t.login); return { email: t.login }; }
-    // responsável sem e-mail: cria um novo login para o mesmo telefone e desativa o antigo
-    const r = await createAccount({ role: 'pais', name: t.name, phone: t.phone, fam: t.fam, ver: (t.ver || 0) + 1 });
-    await db.collection('users').doc(t.id).update({ active: false, replaced: true });
+    const pass = genPass(), r = await updateAccount({ uid: d.uid, pass, must: true });
     return { pass: r.pass };
   }
 
+  C.genPass = genPass;
   C.call = async function (name, data) {
     if (name === 'createAccount') return createAccount(data);
     if (name === 'resetPassword') return resetPassword(data);
+    if (name === 'updateAccount') return updateAccount(data);
+    if (name === 'deleteAccount') return deleteAccount(data);
     if (name === 'authorize') {
       if (!C.profile || C.profile.role !== 'admin') throw new Error('Só o administrador autoriza cadastros.');
       await db.collection('users').doc(data.uid).update({ active: true, pending: false, tia: String(data.tia), fam: data.fam ? String(data.fam) : '' }); return { ok: true };
@@ -384,9 +448,25 @@
     try { await auth.sendPasswordResetEmail(email); } catch (e) { /* resposta igual, para não revelar quem tem conta */ }
   };
 
-  C.changePassword = async function (pass) {
-    if (pass.length < 8) return { err: 'A senha precisa ter pelo menos 8 caracteres.' };
-    try { await auth.currentUser.updatePassword(pass); return { ok: true }; } catch (e) { return { err: msg(e) }; }
+  // a própria pessoa troca a senha: confirma a senha atual e libera o primeiro acesso
+  C.changePassword = async function (pass, oldPass) {
+    if (String(pass).length < 8) return { err: 'A senha precisa ter pelo menos 8 caracteres.' };
+    const u = auth && auth.currentUser; if (!u) return { err: 'Entre de novo para trocar a senha.' };
+    try {
+      if (oldPass) await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, oldPass));
+      await u.updatePassword(pass);
+      if (C.profile && C.profile.must) await db.collection('users').doc(C.profile.id).update({ must: false });
+      if (C.profile) C.profile.must = false;
+      return { ok: true };
+    } catch (e) {
+      if (e && /invalid-credential|wrong-password/.test(e.code || '')) return { err: 'A senha atual não confere.' };
+      if (e && e.code === 'auth/requires-recent-login') return { err: 'Por segurança, digite também a senha atual.' };
+      return { err: msg(e) };
+    }
+  };
+  C.setConsent = async function () {
+    try { await db.collection('users').doc(C.profile.id).update({ consent: Date.now() }); return { ok: true }; }
+    catch (e) { return { err: msg(e) }; }
   };
 
   C.ensureAnon = async function () {

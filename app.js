@@ -309,7 +309,7 @@ function cloudPerfil() {
   const st = Cloud.pushState();
   const push = st === 'granted' ? '<p class="meta"><span class="chip ok">Ativadas neste aparelho</span></p>' : st === 'denied' ? '<p class="meta">As notificações estão bloqueadas neste aparelho. Libere nas configurações do navegador.</p>' : st === 'unsupported' ? '<p class="meta">Este navegador não mostra notificações. No iPhone, adicione o site à tela inicial e abra por lá.</p>' : '<button type="button" class="btn primary" data-pushon>Ativar avisos neste aparelho</button>';
   return '<p class="sec">Avisos neste aparelho</p><div class="card"><p class="meta">' + (Cloud.pushClosed() ? 'Ative para receber os avisos da equipe como notificação do aparelho, mesmo com o app fechado ou o celular bloqueado.' : 'Ative para os avisos da equipe aparecerem como notificação do aparelho. Eles chegam enquanto o app estiver aberto, mesmo em segundo plano.') + '</p>' + push + '</div>' +
-    '<p class="sec">Trocar senha</p><form class="card form" id="pw" novalidate><label>Nova senha (mínimo 8 caracteres)<input type="password" id="pw-n" autocomplete="new-password"></label><button type="submit" class="btn">Trocar senha</button></form>';
+    '<p class="sec">Trocar senha</p><form class="card form" id="pw" novalidate><label>Senha atual<input type="password" id="pw-o" autocomplete="current-password"></label><label>Nova senha (mínimo 8 caracteres)<input type="password" id="pw-n" autocomplete="new-password"></label><button type="submit" class="btn">Trocar senha</button></form>';
 }
 
 function screenPerfil(f) {
@@ -408,8 +408,42 @@ function withSwitch(html, u) {
   return html.replace('<div class="scr">', '<div class="modebar" role="group" aria-label="Trocar de área">' + b('equipe', 'Equipe') + b('familia', 'Minha família') + '</div><div class="scr">');
 }
 
+/* Primeira tela depois do login: trocar a senha provisória, aceitar o uso dos dados, ativar avisos e instalar o app */
+let deferredInstall = null;
+const isStandalone = () => !!((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone);
+const obKey = u => 'vc-ob-' + u.id;
+const obSeen = u => { try { return localStorage.getItem(obKey(u)) === '1'; } catch (e) { return false; } };
+function onboard(u, app) {
+  if (!cloudOn() || !u) return '';
+  const shell = (title, sub, body) => app === 'gestao'
+    ? '<div class="loginbox"><div class="gl-logo">' + logoH() + '</div><div><h1>' + title + '</h1><p class="sub">' + sub + '</p></div>' + body + '</div>'
+    : '<div class="app loginapp"><div class="hero">' + logoH() + '</div><div class="scr"><div><h1>' + title + '</h1><p class="sub">' + sub + '</p></div>' + body + '</div></div>';
+  const err = state.lerr.ob ? '<div class="block" role="alert">' + esc(state.lerr.ob) + '</div>' : '';
+  if (u.must) return shell('Crie a sua senha', 'Esta é a sua primeira entrada. Troque a senha provisória por uma só sua. Anote em um lugar seguro.',
+    '<form class="form" id="obp" autocomplete="off"><label>Nova senha (mínimo 8 caracteres)<input type="password" id="ob-n" autocomplete="new-password"></label><label>Repita a nova senha<input type="password" id="ob-r" autocomplete="new-password"></label>' + err + '<button type="submit" class="btn primary wide">Salvar e continuar</button></form>');
+  if (!u.consent) {
+    const photos = (u.fam || u.role === 'pais') ? '<label class="check"><input type="checkbox" id="ob-f"' + (state.prefs.fotos ? ' checked' : '') + '><span>Autorizo o uso de fotos e vídeos das crianças da minha família em materiais da igreja. (Opcional)</span></label>' : '';
+    return shell('Seus dados, com cuidado', 'Antes de começar, leia e confirme.',
+      '<form class="form" id="obc"><div class="card"><p class="meta">O Verbo Crianças guarda nomes, telefones, alergias e a presença das crianças apenas para cuidar delas durante os cultos, conforme a LGPD. Só a equipe autorizada vê esses dados. Você pode pedir correção ou exclusão à coordenação infantil a qualquer momento.</p></div>' +
+      '<label class="check"><input type="checkbox" id="ob-c"><span>Li e concordo com o uso dos dados para o cuidado das crianças.</span></label>' + photos + err + '<button type="submit" class="btn primary wide">Aceitar e continuar</button></form>');
+  }
+  if (app !== 'gestao' && !obSeen(u)) {
+    const st = Cloud.pushState(), ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const push = st === 'granted' ? '<span class="chip ok">Notificações ativadas</span>' : st === 'denied' ? '<p class="meta">As notificações estão bloqueadas neste aparelho. Libere nas configurações do navegador.</p>' : st === 'unsupported' ? '<p class="meta">Este navegador não mostra notificações. No iPhone, instale o app na tela inicial primeiro.</p>' : '<button type="button" class="btn primary" data-pushon>Ativar notificações</button>';
+    const inst = isStandalone() ? '<span class="chip ok">App instalado</span>' : deferredInstall ? '<button type="button" class="btn primary" data-install>Instalar o aplicativo</button>' : ios ? '<p class="meta">No iPhone: toque em Compartilhar (quadrado com seta) e depois em <strong>Adicionar à Tela de Início</strong>.</p>' : '<p class="meta">No navegador, abra o menu (três pontinhos) e toque em <strong>Instalar aplicativo</strong> ou <strong>Adicionar à tela inicial</strong>.</p>';
+    return shell('Quase lá, ' + esc(first(u.name)) + '!', 'Dois passos rápidos para não perder nenhum aviso.',
+      '<div class="card"><strong>1. Receber avisos</strong><p class="meta">A equipe chama você por notificação quando precisar, mesmo com o app fechado.</p>' + push + '</div>' +
+      '<div class="card"><strong>2. Instalar o aplicativo</strong><p class="meta">Fica na tela inicial do celular, como um app de verdade.</p>' + inst + '</div>' +
+      '<button type="button" class="btn wide" data-obdone>Continuar</button>');
+  }
+  return '';
+}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; try { render(); } catch (x) { /* ainda carregando */ } });
+window.addEventListener('appinstalled', () => { deferredInstall = null; try { render(); } catch (x) { /* ainda carregando */ } });
+
 function renderFamilia() {
   const pu = sessUser('pais'), tu = pu ? null : sessUser('tias');
+  const ob = onboard(pu || tu, 'familia'); if (ob) return ob;
   if (pu) return withSwitch(renderParent(pu), null);
   if (tu) return withSwitch(tu.fam && state.mode === 'familia' ? renderParent(tu) : renderTia(tu), tu);
   return appLogin('familia');
@@ -509,7 +543,7 @@ function famTable() {
 }
 
 function gFamilias() {
-  const form = state.gform ? '<form class="form inline" id="nf" autocomplete="off"><label>Sobrenome da família<input type="text" id="nf-s"></label><label>Responsável<input type="text" id="nf-g" placeholder="Nome completo"></label><label>Telefone<input type="tel" id="nf-p" placeholder="(00) 90000-0000"></label><label>Nome da criança<input type="text" id="nf-n"></label><label>Idade<select id="nf-a">' + ageOpts(3) + '</select></label><label>Alergias ou cuidados<input type="text" id="nf-o" placeholder="Opcional"></label><button type="submit" class="btn primary">Salvar cadastro</button></form>' : '';
+  const form = state.gform ? '<form class="form inline" id="nf" autocomplete="off"><label>Sobrenome da família<input type="text" id="nf-s"></label><label>Responsável<input type="text" id="nf-g" placeholder="Nome completo"></label><label>Telefone<input type="tel" id="nf-p" placeholder="(00) 90000-0000"></label><label>Login da família (opcional)<input type="text" id="nf-l" autocapitalize="none" placeholder="Em branco = o telefone"></label><label>Senha (opcional)<input type="text" id="nf-w" autocomplete="off" placeholder="Em branco = gerar automática"></label><label>Nome da criança<input type="text" id="nf-n"></label><label>Idade<select id="nf-a">' + ageOpts(3) + '</select></label><label>Alergias ou cuidados<input type="text" id="nf-o" placeholder="Opcional"></label><button type="submit" class="btn primary">Salvar cadastro</button></form>' : '';
   const pills = [['todas', 'Todas'], ['cadastradas', 'Cadastradas'], ['visitantes', 'Visitantes'], ['alergia', 'Com alergia']].map(x => '<button type="button" data-ff="' + x[0] + '" aria-pressed="' + (state.ff === x[0]) + '">' + x[1] + '</button>').join('');
   return noticeHtml() + '<div class="head"><div><h1>Famílias</h1><p class="sub">' + FAMS.length + ' famílias cadastradas</p></div><button type="button" class="btn primary" data-gform>' + (state.gform ? 'Fechar formulário' : 'Nova família') + '</button></div>' + form +
     '<div class="tools"><input type="text" id="g-q" value="' + esc(state.gq) + '" placeholder="Buscar por família, responsável, telefone ou criança" aria-label="Buscar famílias"><div class="pills" role="group" aria-label="Filtrar famílias">' + pills + '</div></div>' +
@@ -573,16 +607,16 @@ function acessosTable() {
   const me = sessUser('gestao'), f = state.af, q = state.aq.trim().toLowerCase();
   const list = USERS.filter(u => !u.replaced).filter(u => f === 'todos' || (f === 'pais' && u.role === 'pais') || (f === 'tias' && u.role === 'tia') || (f === 'gestao' && STAFF_ROLES.includes(u.role))).filter(u => !q || (u.name + ' ' + (u.login || '') + ' ' + (u.phone || '')).toLowerCase().includes(q));
   if (!list.length) return '<div class="empty">Nenhum acesso encontrado.</div>';
-  const rows = list.map(u => '<tr><td><strong>' + esc(u.name) + '</strong></td><td>' + ROLES[u.role] + (u.role === 'tia' ? '<select class="mini" data-ulink="' + esc(u.id) + '" aria-label="Família de ' + esc(u.name) + '"><option value="">Sem família</option>' + famOpts(u.fam) + '</select>' : '') + '</td><td>' + esc(u.login || u.phone) + '</td><td><span class="chip ' + (u.active ? 'ok' : u.pending ? 'sun' : 'left') + '">' + (u.active ? 'Ativo' : u.pending ? 'Pendente' : 'Desativado') + '</span></td><td><div class="acts">' +
-    (u.id === me.id ? '<span class="meta">Você</span>' : u.pending ? '' : '<button type="button" class="btn sm" data-utoggle="' + esc(u.id) + '">' + (u.active ? 'Desativar' : 'Reativar') + '</button>') +
-    '<button type="button" class="btn sm" data-ureset="' + esc(u.id) + '">Redefinir senha</button></div></td></tr>').join('');
+  const rows = list.map(u => '<tr><td><strong>' + esc(u.name) + '</strong></td><td>' + ROLES[u.role] + (u.role === 'tia' ? '<select class="mini" data-ulink="' + esc(u.id) + '" aria-label="Família de ' + esc(u.name) + '"><option value="">Sem família</option>' + famOpts(u.fam) + '</select>' : '') + '</td><td>' + esc(u.login || u.phone) + '</td><td><span class="chip ' + (u.active ? 'ok' : u.pending ? 'sun' : 'left') + '">' + (u.active ? 'Ativo' : u.pending ? 'Pendente' : 'Desativado') + '</span>' + (u.must ? '<div class="meta">Vai trocar a senha</div>' : '') + '</td><td><div class="acts">' +
+    (u.id === me.id ? '<span class="meta">Você</span><button type="button" class="btn sm" data-mypw>Alterar minha senha</button>' : u.pending ? '' : '<button type="button" class="btn sm" data-uedit="' + esc(u.id) + '">Editar login e senha</button><button type="button" class="btn sm" data-utoggle="' + esc(u.id) + '">' + (u.active ? 'Desativar' : 'Reativar') + '</button>') +
+    '</div></td></tr>').join('');
   return '<div class="tbl"><table><thead><tr><th>Nome</th><th>Perfil</th><th>Login</th><th>Estado</th><th>Ações</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
 }
 
 function gAcessos() {
   const f = state.af;
   const pills = [['todos', 'Todos'], ['pais', 'Pais'], ['tias', 'Tias'], ['gestao', 'Gestão']].map(x => '<button type="button" data-af="' + x[0] + '" aria-pressed="' + (f === x[0]) + '">' + x[1] + '</button>').join('');
-  const form = state.aform ? '<form class="form inline" id="na" autocomplete="off"><label>Nome<input type="text" id="na-n" placeholder="Nome completo"></label><label>E-mail<input type="text" id="na-e" inputmode="email" autocapitalize="none" placeholder="nome@exemplo.com"></label><label>Perfil<select id="na-r">' + [['tia', 'Equipe de sala (tia)'], ['recepcao', 'Recepção'], ['coord', 'Coordenação'], ['admin', 'Administrador']].map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('') + '</select></label><label>Sala (só para tias)<select id="na-s">' + ROOMS.map(r => '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>').join('') + '</select></label><label>Também é responsável por uma família (só para tias)<select id="na-f"><option value="">Nenhuma</option>' + famOpts('') + '</select></label><button type="submit" class="btn primary">Criar acesso</button></form>' : '';
+  const form = state.aform ? '<form class="form inline" id="na" autocomplete="off"><label>Nome<input type="text" id="na-n" placeholder="Nome completo"></label><label>Login (e-mail ou usuário)<input type="text" id="na-e" autocapitalize="none" placeholder="nome@exemplo.com"></label><label>Senha (opcional)<input type="text" id="na-w" autocomplete="off" placeholder="Em branco = gerar automática"></label><label>Perfil<select id="na-r">' + [['tia', 'Equipe de sala (tia)'], ['recepcao', 'Recepção'], ['coord', 'Coordenação'], ['admin', 'Administrador']].map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('') + '</select></label><label>Sala (só para tias)<select id="na-s">' + ROOMS.map(r => '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>').join('') + '</select></label><label>Também é responsável por uma família (só para tias)<select id="na-f"><option value="">Nenhuma</option>' + famOpts('') + '</select></label><button type="submit" class="btn primary">Criar acesso</button></form>' : '';
   return noticeHtml() + pendHtml() + '<div class="head"><div><h1>Acessos</h1><p class="sub">Quem pode entrar em cada app. Desativar uma conta tira a pessoa do app na hora.</p></div><button type="button" class="btn primary" data-aform>' + (state.aform ? 'Fechar formulário' : 'Novo acesso') + '</button></div>' + form +
     '<div class="tools"><input type="text" id="a-q" value="' + esc(state.aq) + '" placeholder="Buscar por nome, e-mail ou telefone" aria-label="Buscar acessos"><div class="pills" role="group" aria-label="Filtrar acessos">' + pills + '</div></div>' +
     '<div id="alist">' + acessosTable() + '</div>';
@@ -591,6 +625,7 @@ function gAcessos() {
 function renderGestao() {
   const u = sessUser('gestao');
   if (!u) return appLogin('gestao');
+  const ob = onboard(u, 'gestao'); if (ob) return ob;
   const allowed = PERMS[u.role];
   if (!allowed.includes(state.g)) state.g = 'painel';
   const ICS = { painel: IC.grid, familias: IC.users, equipe: IC.kid, agenda: IC.cal, relatorios: IC.chart, acessos: IC.key, registro: IC.list };
@@ -649,6 +684,22 @@ function submitVisitor() {
 
 function renderSheet() {
   const s = state.sheet; if (!s) return '';
+  if (s.type === 'uedit') {
+    const u = USERS.find(x => x.id === s.uid); if (!u) return '';
+    const roles = u.role === 'pais' ? '' : '<label class="form">Perfil<select id="ue-r">' + [['tia', 'Equipe de sala (tia)'], ['recepcao', 'Recepção'], ['coord', 'Coordenação'], ['admin', 'Administrador']].map(x => '<option value="' + x[0] + '"' + (u.role === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label>';
+    return '<div class="overlay" data-close><div class="sheet" role="dialog" aria-modal="true" aria-label="Editar acesso" data-sheet><h2>Editar acesso</h2><p class="meta">' + ROLES[u.role] + '. Mude o que precisar e salve.</p>' +
+      '<form class="form" id="ue" data-uid="' + esc(u.id) + '" autocomplete="off"><label>Nome<input type="text" id="ue-n" maxlength="80" value="' + esc(u.name) + '"></label>' +
+      '<label>Login (telefone, e-mail ou usuário)<input type="text" id="ue-l" autocapitalize="none" value="' + esc(u.login || u.phone || '') + '"></label>' + roles +
+      '<label>Nova senha<span class="passrow"><input type="text" id="ue-p" autocomplete="off" autocapitalize="none" placeholder="Em branco = manter a senha atual"><button type="button" class="link" data-ugen>Gerar</button></span></label>' +
+      '<label class="check"><input type="checkbox" id="ue-m" checked><span>Pedir que a pessoa troque a senha no primeiro acesso.</span></label>' +
+      '<div class="actions"><button type="submit" class="btn primary">Salvar</button><button type="button" class="btn" data-cancel>Cancelar</button></div>' +
+      '<button type="button" class="link" data-udel="' + esc(u.id) + '">Excluir este acesso</button></form></div></div>';
+  }
+  if (s.type === 'mypw') {
+    return '<div class="overlay" data-close><div class="sheet" role="dialog" aria-modal="true" aria-label="Alterar minha senha" data-sheet><h2>Alterar minha senha</h2>' +
+      '<form class="form" id="mp" autocomplete="off"><label>Senha atual<input type="password" id="mp-o" autocomplete="current-password"></label><label>Nova senha (mínimo 8 caracteres)<input type="password" id="mp-n" autocomplete="new-password"></label>' +
+      (s.err ? '<div class="block" role="alert">' + esc(s.err) + '</div>' : '') + '<div class="actions"><button type="submit" class="btn primary">Salvar senha</button><button type="button" class="btn" data-cancel>Cancelar</button></div></form></div></div>';
+  }
   const k = kid(s.kid), f = fam(k.fam);
   if (s.type === 'alert') {
     const q = QUICK.map(x => '<button type="button" data-quick="' + x.key + '" aria-pressed="' + (s.key === x.key) + '">' + x.label + '</button>').join('');
@@ -729,16 +780,20 @@ document.addEventListener('click', e => {
     u.active = !u.active; log(actor(), 'Acesso de ' + u.name + (u.active ? ' reativado.' : ' desativado.')); render();
     toast(u.active ? 'Acesso reativado.' : 'Acesso desativado. A pessoa já não consegue entrar.'); return;
   }
-  if (d.ureset) {
-    const u = USERS.find(x => x.id === d.ureset); if (!u) return;
-    if (cloudOn()) {
-      Cloud.call('resetPassword', { uid: u.id }).then(r => { log(actor(), 'Senha de ' + u.name + ' redefinida.'); state.notice = { title: 'Senha redefinida para ' + u.name, text: r.email ? 'Enviamos um link para ' + r.email + '. A pessoa cria a nova senha por ele.' : 'Nova senha provisória: ' + r.pass + '. Anote agora: ela não aparece de novo. A senha antiga deixou de valer.' }; render(); }).catch(err => toast(err.message));
-      return;
-    }
-    u.pass = newPass(); log(actor(), 'Senha de ' + u.name + ' redefinida.');
-    state.notice = { title: 'Senha redefinida para ' + u.name, text: 'Nova senha provisória: ' + u.pass + '. No sistema real, a pessoa recebe um link para criar uma nova senha.' };
-    return render();
+  if (d.uedit) { state.sheet = { type: 'uedit', uid: d.uedit }; return render(); }
+  if ('mypw' in d) { state.sheet = { type: 'mypw', err: '' }; return render(); }
+  if ('ugen' in d) { const el = $('#ue-p'); if (el) { el.value = Cloud.genPass(); el.focus(); } return; }
+  if (d.udel) {
+    const u = USERS.find(x => x.id === d.udel); if (!u || !cloudOn()) return;
+    if (!window.confirm('Excluir o acesso de ' + u.name + '? A pessoa não consegue mais entrar. Isso não apaga famílias nem crianças.')) return;
+    Cloud.call('deleteAccount', { uid: u.id }).then(() => {
+      if (u.tia) { const i = TIAS.findIndex(x => x.id === u.tia); if (i >= 0) TIAS.splice(i, 1); }
+      state.sheet = null; log(actor(), 'Acesso excluído: ' + u.name + '.'); render(); toast('Acesso excluído.');
+    }).catch(err => toast(err.message));
+    return;
   }
+  if ('obdone' in d) { const u = sessUser('pais') || sessUser('tias'); if (u) { try { localStorage.setItem(obKey(u), '1'); } catch (x) { /* sem armazenamento */ } } return render(); }
+  if ('install' in d) { if (!deferredInstall) return; deferredInstall.prompt(); deferredInstall.userChoice.finally(() => { deferredInstall = null; render(); }); return; }
   if ('endservice' in d) {
     const still = KIDS.filter(k => k.status === 'in').length;
     if (!KIDS.some(k => k.status !== 'out')) { toast('Ainda não há check-ins para encerrar.'); return; }
@@ -884,6 +939,46 @@ document.addEventListener('submit', e => {
     log(u.name, 'Entrou no app (' + ROLES[u.role] + ').');
     render(); toast('Bem-vindo, ' + first(u.name) + '!'); return;
   }
+  if (id === 'obp') {
+    e.preventDefault();
+    const n = $('#ob-n').value, r = $('#ob-r').value;
+    if (n.length < 8) { state.lerr.ob = 'A senha precisa ter pelo menos 8 caracteres.'; render(); return; }
+    if (n !== r) { state.lerr.ob = 'As duas senhas não são iguais.'; render(); return; }
+    const btn = e.target.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Salvando…'; }
+    Cloud.changePassword(n).then(x => { state.lerr.ob = x.err || null; if (!x.err) { toast('Senha criada.'); const u = sessUser('pais') || sessUser('tias') || sessUser('gestao'); if (u) u.must = false; } render(); });
+    return;
+  }
+  if (id === 'obc') {
+    e.preventDefault();
+    if (!$('#ob-c').checked) { state.lerr.ob = 'Marque a confirmação para continuar.'; render(); return; }
+    const ph = $('#ob-f'); if (ph) { state.prefs.fotos = ph.checked; Cloud.savePrefs(state.prefs); }
+    Cloud.setConsent().then(x => { state.lerr.ob = x.err || null; if (!x.err) { const u = sessUser('pais') || sessUser('tias') || sessUser('gestao'); if (u) u.consent = Date.now(); } render(); });
+    return;
+  }
+  if (id === 'pw') {
+    e.preventDefault();
+    const o = $('#pw-o').value, n = $('#pw-n').value;
+    if (!o) { toast('Digite a senha atual.'); return; }
+    Cloud.changePassword(n, o).then(x => { if (x.err) toast(x.err); else { $('#pw-o').value = ''; $('#pw-n').value = ''; toast('Senha trocada.'); } });
+    return;
+  }
+  if (id === 'mp') {
+    e.preventDefault();
+    Cloud.changePassword($('#mp-n').value, $('#mp-o').value).then(x => { if (x.err) { state.sheet.err = x.err; render(); } else { state.sheet = null; log(actor(), 'Alterou a própria senha.'); render(); toast('Senha alterada.'); } });
+    return;
+  }
+  if (id === 'ue') {
+    e.preventDefault();
+    const btn = e.target.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Salvando…'; }
+    const rr = $('#ue-r'), data = { uid: e.target.dataset.uid, name: $('#ue-n').value.trim(), login: $('#ue-l').value.trim(), pass: $('#ue-p').value.trim(), must: $('#ue-m').checked };
+    if (rr) data.role = rr.value;
+    Cloud.call('updateAccount', data).then(r => {
+      state.sheet = null; log(actor(), 'Acesso de ' + data.name + ' alterado' + (data.pass ? ' (senha nova).' : '.'));
+      state.notice = { title: 'Acesso salvo: ' + data.name, text: 'Login: ' + r.login + (data.pass ? '. Senha: ' + data.pass + '. ' + (data.must ? 'A pessoa troca a senha no primeiro acesso.' : '') : '. A senha continua a mesma.') };
+      render();
+    }).catch(err => { toast(err.message); if (btn) { btn.disabled = false; btn.textContent = 'Salvar'; } });
+    return;
+  }
   if (id === 'rg') {
     e.preventDefault();
     const nm = $('#rg-n').value.trim(), em = $('#rg-e').value.trim().toLowerCase(), pw = $('#rg-p').value;
@@ -910,16 +1005,17 @@ document.addEventListener('submit', e => {
   }
   if (id === 'na') {
     e.preventDefault();
-    const nm = $('#na-n').value.trim(), em = $('#na-e').value.trim().toLowerCase(), role = $('#na-r').value, rm = $('#na-s').value, fm = role === 'tia' ? ($('#na-f').value || '') : '';
-    if (!nm || !/^\S+@\S+\.\S+$/.test(em)) { toast('Informe o nome e um e-mail válido.'); return; }
+    const nm = $('#na-n').value.trim(), em = $('#na-e').value.trim().toLowerCase().replace(/\s+/g, ''), pwd = $('#na-w').value.trim(), role = $('#na-r').value, rm = $('#na-s').value, fm = role === 'tia' ? ($('#na-f').value || '') : '';
+    if (!nm || em.length < 3) { toast('Informe o nome e o login (e-mail ou usuário).'); return; }
+    if (pwd && pwd.length < 8) { toast('A senha precisa ter pelo menos 8 caracteres.'); return; }
     if (USERS.some(u => u.login && u.login.toLowerCase() === em)) { toast('Já existe um acesso com este e-mail.'); return; }
     const tid = role === 'tia' ? 't' + uid8() : '';
     if (cloudOn()) {
       const btn = e.target.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Criando…'; }
-      Cloud.call('createAccount', { name: nm, role, login: em, tia: tid, fam: fm }).then(r => {
+      Cloud.call('createAccount', { name: nm, role, login: em, tia: tid, fam: fm, pass: pwd }).then(r => {
         if (tid) TIAS.push({ id: tid, name: nm, room: rm });
         log(actor(), 'Acesso criado para ' + nm + ' (' + ROLES[role] + ').');
-        state.notice = { title: 'Acesso criado para ' + nm, text: 'Entra com ' + em + ' e a senha provisória ' + r.pass + '. Anote agora: ela não aparece de novo. Peça para trocar a senha pelo "Esqueci minha senha".' };
+        state.notice = { title: 'Acesso criado para ' + nm, text: 'Entra com ' + r.login + ' e a senha provisória ' + r.pass + '. Anote agora. No primeiro acesso a pessoa cria a própria senha. Você pode ver ou mudar o login e a senha depois em Editar.' };
         state.aform = false; render();
       }).catch(err => { toast(err.message); render(); });
       return;
@@ -932,22 +1028,23 @@ document.addEventListener('submit', e => {
   }
   if (id === 'nf') {
     e.preventDefault();
-    const s = $('#nf-s').value.trim(), g = $('#nf-g').value.trim(), ph = $('#nf-p').value.trim(), n = $('#nf-n').value.trim(), a = +$('#nf-a').value, o = $('#nf-o').value.trim();
+    const s = $('#nf-s').value.trim(), g = $('#nf-g').value.trim(), ph = $('#nf-p').value.trim(), lg = $('#nf-l').value.trim(), pwd = $('#nf-w').value.trim(), n = $('#nf-n').value.trim(), a = +$('#nf-a').value, o = $('#nf-o').value.trim();
     if (!s || !g || !ph || !n) { toast('Preencha família, responsável, telefone e nome da criança.'); return; }
     if (digits(ph).length < 8) { toast('Informe um telefone válido, com DDD.'); return; }
-    if (USERS.some(u => u.phone && digits(u.phone) === digits(ph))) { toast('Já existe um acesso com este telefone.'); return; }
+    if (pwd && pwd.length < 8) { toast('A senha precisa ter pelo menos 8 caracteres.'); return; }
+    if (!lg && USERS.some(u => u.phone && digits(u.phone) === digits(ph))) { toast('Já existe um acesso com este telefone. Informe outro login para esta família.'); return; }
     const fid = 'f' + uid8(), rid = roomForAge(a);
-    const finish = (pw, local) => {
+    const finish = (pw, local, lgn) => {
       FAMS.push({ id: fid, name: s, phone: ph, guardians: [g + ' (responsável)'] });
       if (local) USERS.push({ id: 'u' + uid8(), role: 'pais', name: g, login: '', phone: ph, pass: pw, active: true, fam: fid });
-      state.notice = { title: 'Acesso criado para a família ' + s, text: 'O responsável entra com o telefone ' + ph + ' e a senha provisória ' + pw + '. ' + (local ? 'No sistema real, ele recebe um convite e cria a própria senha.' : 'Anote agora: ela não aparece de novo. Ele pode trocar a senha em Perfil.') };
+      state.notice = { title: 'Acesso criado para a família ' + s, text: 'O responsável entra com o login ' + (lgn || ph) + ' e a senha provisória ' + pw + '. ' + (local ? 'No sistema real, ele recebe um convite e cria a própria senha.' : 'Anote agora. No primeiro acesso ele cria a própria senha. Você pode ver ou mudar o login e a senha depois em Acessos.') };
       KIDS.push({ id: 'kf' + uid8(), name: n + ' ' + s, age: ageLabel(a), room: rid, fam: fid, note: o, obs: '', status: 'out', time: '', out: '', by: '', code: 'CAD-' + rnd4() });
       log(actor(), 'Cadastro da família ' + s + ' (' + n + ', ' + room(rid).name + ').');
       state.gform = false; render();
     };
     if (cloudOn()) {
       const btn = e.target.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Cadastrando…'; }
-      Cloud.call('createAccount', { name: g, role: 'pais', phone: ph, fam: fid }).then(r => finish(r.pass, false)).catch(err => { toast(err.message); render(); });
+      Cloud.call('createAccount', { name: g, role: 'pais', phone: ph, fam: fid, login: lg, pass: pwd }).then(r => finish(r.pass, false, r.login)).catch(err => { toast(err.message); render(); });
       return;
     }
     finish(newPass(), true); return;
