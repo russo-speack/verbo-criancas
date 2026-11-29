@@ -101,6 +101,8 @@
   function denied(col, e) {
     console.warn('Firestore', col, e && e.code);
     if (col === 'invites' || col === 'audit') return; // opcionais: regras antigas não devem derrubar o login
+    // só o perfil da própria pessoa decide se o acesso acabou; outra coleção negada não pode desconectar ninguém
+    if (col !== 'users') { if (e && e.code === 'permission-denied' && !C.warnedRules) { C.warnedRules = true; toast('Algumas informações não puderam ser carregadas. Peça ao administrador para republicar as regras do Firebase.'); } return; }
     if (e && e.code === 'permission-denied' && !C.anon && C.profile) C.kick('Seu acesso foi encerrado. Fale com a coordenação.');
   }
 
@@ -222,8 +224,16 @@
       if (loggingIn) return;
       if (!u) { resetLocal(); C.anon = false; watchPublic(); render(); return; }
       if (u.isAnonymous || MODE === 'visitante') { C.anon = true; C.profile = null; listenAnon(u); render(); return; }
-      let snap = null;
-      try { snap = await db.collection('users').doc(u.uid).get(); } catch (e) { snap = null; }
+      // falha de rede ao abrir NÃO pode derrubar a sessão: tenta de novo e só desconecta se o perfil realmente não existe ou foi desativado
+      let snap = null, netErr = null;
+      for (let i = 0; i < 4 && !snap; i++) {
+        try { snap = await db.collection('users').doc(u.uid).get(); netErr = null; }
+        catch (e) { netErr = e; if (e && e.code === 'permission-denied') break; await new Promise(r => setTimeout(r, 700 * (i + 1))); }
+      }
+      if (!snap && netErr && netErr.code !== 'permission-denied') { try { snap = await db.collection('users').doc(u.uid).get({ source: 'cache' }); } catch (e) { snap = null; } }
+      if (!snap && netErr && netErr.code !== 'permission-denied') {
+        resetLocal(); C.anon = false; watchPublic(); state.lerr[MODE === 'gestao' ? 'gestao' : 'familia'] = 'Sem conexão com o servidor. Confira a internet e abra o app de novo.'; render(); return;
+      }
       if (!snap || !snap.exists || snap.data().active === false) { await auth.signOut(); return; }
       const prof = Object.assign({}, snap.data(), { id: u.uid });
       // a sessão de outro app neste aparelho não abre este app
