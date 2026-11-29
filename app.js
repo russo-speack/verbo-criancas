@@ -159,6 +159,9 @@ const IC = {
   cal: ico('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
   bell: ico('<path d="M6 17V11a6 6 0 0112 0v6l2 2H4z"/><path d="M10 21h4"/>'),
   door: ico('<path d="M5 21V4h10v17"/><path d="M3 21h14"/><circle cx="12" cy="13" r=".8"/>'),
+  menu: ico('<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/>'),
+  moon: ico('<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/>'),
+  sun: ico('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
   out: ico('<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>'),
   grid: ico('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'),
   user: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>',
@@ -185,9 +188,10 @@ function statusChip(k) {
   return '<span class="chip">Em sala</span>';
 }
 
-const bandLogo = () => '<div class="appbar">' + logoS() + '<button type="button" class="pbtn" data-perfil>' + IC.user + 'Perfil</button></div>';
+const themeBtn = cls => '<button type="button" class="thbtn ' + (cls || '') + '" data-themetoggle aria-label="Trocar entre modo claro e escuro" title="Modo claro / escuro"><span class="moon">' + IC.moon + '</span><span class="sun">' + IC.sun + '</span></button>';
+const bandLogo = () => '<div class="appbar">' + logoS() + '<div class="rolewrap">' + themeBtn() + '<button type="button" class="pbtn" data-perfil>' + IC.user + 'Perfil</button></div></div>';
 const bandBack = (title, sub) => '<div class="appbar"><div class="back"><button type="button" class="iconbtn" data-back aria-label="Voltar">' + IC.back + '</button><div class="bt"><strong>' + title + '</strong>' + (sub ? '<small>' + sub + '</small>' : '') + '</div></div></div>';
-const bandTia = t => '<div class="appbar">' + logoS() + '<div class="rolewrap"><div class="role"><strong>' + esc(t.name) + '</strong><small>Equipe · ' + room(t.room).name + '</small></div><button type="button" class="iconbtn" data-logout aria-label="Sair da conta">' + IC.out + '</button></div></div>';
+const bandTia = t => '<div class="appbar">' + logoS() + '<div class="rolewrap"><div class="role"><strong>' + esc(t.name) + '</strong><small>Equipe · ' + room(t.room).name + '</small></div>' + themeBtn() + '<button type="button" class="iconbtn" data-logout aria-label="Sair da conta">' + IC.out + '</button></div></div>';
 
 /* ================= LOGIN ================= */
 function setupHint() {
@@ -224,8 +228,8 @@ function setupBox() {
 
 function appLogin(app) {
   const c = LOGIN_COPY[app];
-  if (app === 'gestao') return '<div class="loginbox"><div class="gl-logo">' + logoH() + '<p>Aprender. Adorar. Crescer com Jesus.</p></div><div><h1>Entrar na Gestão</h1><p class="sub">' + c.sub + '</p></div>' + (cloudOn() && Cloud.needsSetup ? setupBox() : loginForm(app)) + setupHint() + '</div>';
-  return '<div class="app loginapp"><div class="hero">' + logoH() + '<p>Aprender. Adorar. Crescer com Jesus.</p></div>' +
+  if (app === 'gestao') return '<div class="loginbox"><div class="gl-logo">' + themeBtn('thfloat') + logoH() + '<p>Aprender. Adorar. Crescer com Jesus.</p></div><div><h1>Entrar na Gestão</h1><p class="sub">' + c.sub + '</p></div>' + (cloudOn() && Cloud.needsSetup ? setupBox() : loginForm(app)) + setupHint() + '</div>';
+  return '<div class="app loginapp"><div class="hero">' + themeBtn('thfloat') + logoH() + '<p>Aprender. Adorar. Crescer com Jesus.</p></div>' +
     '<div class="scr"><div><h1>Entrar</h1><p class="sub">' + c.sub + '</p></div>' + (state.lreg ? regForm() : loginForm(app)) + setupHint() + '</div></div>';
 }
 
@@ -634,7 +638,12 @@ function renderGestao() {
   const ICS = { painel: IC.grid, familias: IC.users, equipe: IC.kid, agenda: IC.cal, relatorios: IC.chart, acessos: IC.key, registro: IC.list };
   const nav = '<nav aria-label="Seções da gestão">' + SECTIONS.filter(x => allowed.includes(x[0])).map(x => '<button type="button" data-gs="' + x[0] + '"' + (state.g === x[0] ? ' aria-current="page"' : '') + '>' + ICS[x[0]] + '<span>' + x[1] + '</span></button>').join('') + '</nav>';
   const body = ({ painel: gPainel, familias: gFamilias, equipe: gEquipe, agenda: gAgenda, relatorios: gRelatorios, acessos: gAcessos, registro: gRegistro })[state.g]();
-  return '<div class="shell"><aside class="side"><div class="sbrand">' + logoS() + '<small>Gestão</small></div>' + nav + '<div class="suser"><div><strong>' + esc(u.name) + '</strong><small>' + ROLES[u.role] + '</small></div><button type="button" class="btn sm" data-logout>Sair</button></div></aside><main class="smain">' + body + '</main></div>';
+  const cur = SECTIONS.find(x => x[0] === state.g), ini = esc((u.name || '?').trim().charAt(0).toUpperCase());
+  const drawer = '<div class="drawer" aria-label="Menu"><div class="duser"><span class="dav">' + ini + '</span><div><strong>' + esc(u.name) + '</strong><small>' + ROLES[u.role] + '</small></div></div>' + nav.replace('aria-label="Seções da gestão"', 'aria-label="Seções"') +
+    '<div class="dfoot"><button type="button" data-themetoggle><span class="moon">' + IC.moon + '</span><span class="sun">' + IC.sun + '</span>Modo claro / escuro</button><button type="button" data-logout>' + IC.out + 'Sair</button></div></div>';
+  const mbar = '<header class="mbar"><button type="button" class="mburger" data-menu aria-label="Abrir menu">' + IC.menu + '</button><span class="mtitle">' + esc(cur ? cur[1] : '') + '</span>' + themeBtn() + '</header>';
+  return '<div class="shell' + (state.menu ? ' open' : '') + '"><aside class="side"><div class="sbrand">' + logoS() + '</div>' + nav + '<div class="suser"><div><strong>' + esc(u.name) + '</strong><small>' + ROLES[u.role] + '</small></div>' + themeBtn() + '<button type="button" class="btn sm" data-logout>Sair</button></div></aside>' + drawer +
+    '<div class="page">' + mbar + '<main class="smain">' + body + '</main><button type="button" class="scrim" data-menuclose aria-label="Fechar menu"></button></div></div>';
 }
 
 /* ================= VISITANTE ================= */
@@ -831,7 +840,14 @@ document.addEventListener('click', e => {
     endService(); render(); toast('Culto encerrado. O total foi para os relatórios.'); return;
   }
   if ('toggle' in d) { if (!state.open && staleN()) endService(); state.open = !state.open; log(actor(), state.open ? 'Check-in aberto para o culto.' : 'Check-in fechado.'); render(); toast(state.open ? 'Check-in aberto. As famílias já podem entrar.' : 'Check-in fechado.'); return; }
-  if (d.gs) { state.g = d.gs; state.notice = null; return render(); }
+  if ('themetoggle' in d) { if (window.vcTheme) vcTheme(); return; }
+  if ('menu' in d) { state.menu = true; const sh = $('.shell'); if (sh) sh.classList.add('open'); return; }
+  if ('menuclose' in d) { state.menu = false; const sh = $('.shell'); if (sh) sh.classList.remove('open'); return; }
+  if (d.gs) {
+    const go = () => { state.g = d.gs; state.notice = null; state.menu = false; render(); window.scrollTo(0, 0); };
+    const sh = $('.shell.open'); if (sh) { sh.classList.remove('open'); setTimeout(go, 230); return; }
+    return go();
+  }
   if (d.ff) { state.ff = d.ff; return render(); }
   if (d.fedit) { state.fedit = state.fedit === d.fedit ? null : d.fedit; state.kedit = null; return render(); }
   if (d.kedit) { state.kedit = state.kedit === d.kedit ? null : d.kedit; return render(); }
