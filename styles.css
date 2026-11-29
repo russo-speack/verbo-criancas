@@ -41,14 +41,14 @@ h1 + .sub, h2 + .sub { margin-top: var(--s1); }
 .scr > .sec, .acontent > .sec { margin-bottom: calc(var(--s2) * -1); }
 
 /* logotipo: coroa acima de "Verbo", "Crianças" em amarelo */
-.logo { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1; font-size: 28px; font-family: var(--font-display); font-weight: 800; }
-.logo .cr { display: block; width: 1.1em; height: .55em; margin-left: .04em; flex: 0 0 auto; }
-.logo .line { display: flex; align-items: baseline; gap: .3em; }
+.logo { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 5px; line-height: 1; font-size: 26px; font-family: var(--font-display); font-weight: 800; }
+.logo .cr { display: block; width: .95em; height: .48em; margin-left: .02em; flex: 0 0 auto; }
+.logo .line { display: flex; align-items: baseline; gap: .26em; white-space: nowrap; }
 .logo .lv { color: #fff; font-size: 1em; line-height: 1; }
-.logo .lc { color: var(--yellow); font-size: .72em; line-height: 1; }
-.logo.st { font-size: 22px; }
+.logo .lc { color: var(--yellow); font-size: 1em; line-height: 1; }
+.logo.st { font-size: 24px; }
 .logo.st .line { flex-direction: column; align-items: flex-start; gap: 2px; }
-.logo.st .lc { font-size: .68em; }
+.logo.st .lc { font-size: 1em; }
 
 .foot { margin: var(--s6) 0 0; text-align: center; font-family: var(--font-display); font-weight: 700; color: var(--navy); }
 
@@ -390,9 +390,9 @@ tr.edr td, tr.edr:hover td { background: var(--bg); }
 .av.sm { width: 36px; height: 36px; font-size: 11px; letter-spacing: -.3px; }
 
 /* logotipo único: horizontal, mesmo tamanho em todas as páginas */
-.logo, .logo.st { font-size: 28px; flex-direction: column; }
-.logo .line, .logo.st .line { flex-direction: row; align-items: baseline; gap: .3em; }
-.logo .lc, .logo.st .lc { font-size: .72em; }
+.logo, .logo.st { font-size: 26px; flex-direction: column; }
+.logo .line, .logo.st .line { flex-direction: row; align-items: baseline; gap: .26em; }
+.logo .lc, .logo.st .lc { font-size: 1em; }
 
 /* ===== celular: gestão compacta, tabelas viram cartões ===== */
 .prow2 { display: grid; gap: var(--s3); padding: var(--s3) 0; border-top: 1px solid var(--line); }
