@@ -403,13 +403,15 @@ tr.edr td, tr.edr:hover td { background: var(--bg); }
 @media (max-width: 860px) {
   .side { position: sticky; top: 0; z-index: 10; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2) var(--s3); padding: calc(var(--s2) + env(safe-area-inset-top, 0px)) max(var(--s3), env(safe-area-inset-right, 0px)) var(--s2) max(var(--s3), env(safe-area-inset-left, 0px)); }
   .sbrand { display: flex; align-items: center; gap: var(--s3); padding: 0; min-width: 0; }
-  .sbrand small { font-size: 11px; }
+  .sbrand small { font-size: 10.5px; line-height: 1; padding: 5px 9px; border: 1px solid rgba(255, 201, 40, .55); border-radius: 999px; align-self: center; }
   .suser { grid-column: 2; grid-row: 1; justify-content: end; }
   .suser strong { display: none; }
   .suser .btn { min-height: 34px; font-size: 13px; padding: 0 var(--s3); }
-  .side nav { grid-column: 1 / -1; grid-row: 2; display: flex; overflow-x: auto; gap: 6px; padding-bottom: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .shell { grid-template-rows: auto 1fr; align-content: start; }
+  .side { align-content: start; }
+  .side nav { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; overflow: visible; gap: 6px; padding-bottom: 2px; }
   .side nav::-webkit-scrollbar { display: none; }
-  .side nav button { min-height: 38px; padding: 0 var(--s3); gap: 6px; font-size: 14px; border-radius: 999px; }
+  .side nav button { min-height: 38px; padding: 0 var(--s3); gap: 6px; font-size: 14px; border-radius: 999px; flex: 1 1 auto; justify-content: center; white-space: nowrap; background: rgba(255, 255, 255, .08); }
   .side nav button svg { width: 18px; height: 18px; }
   .smain { padding: var(--s4) max(var(--s3), env(safe-area-inset-left, 0px)) calc(var(--s6) + env(safe-area-inset-bottom, 0px)); gap: var(--s4); }
   .smain h1 { font-size: 24px; }
