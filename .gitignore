@@ -1,3 +1,9 @@
 node_modules/
 .firebase/
 *.log
+firestore.rules
+firebase.json
+chaves.html
+modelos-email.html
+worker/
+README-*.md

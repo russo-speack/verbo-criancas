@@ -1220,3 +1220,21 @@ render();
     setTimeout(() => location.reload(), 650);
   }, { passive: true });
 })();
+
+
+/* botão "voltar" do Android (e o gesto de voltar do iPhone): fecha janela, menu ou tela aberta em vez de sair do app */
+(function () {
+  const open = () => document.querySelector('.overlay[data-close], .shell.open, [data-back]');
+  window.addEventListener('popstate', () => {
+    const o = document.querySelector('.overlay[data-close]'); if (o) { o.click(); return; }
+    const m = document.querySelector('.shell.open .scrim'); if (m) { m.click(); return; }
+    const b = document.querySelector('[data-back]'); if (b) b.click();
+  });
+  const sync = () => {
+    try {
+      if (open() && !(history.state && history.state.vc)) history.pushState({ vc: 1 }, '');
+      else if (!open() && history.state && history.state.vc) history.back();
+    } catch (e) { /* sem histórico */ }
+  };
+  new MutationObserver(() => { clearTimeout(sync.t); sync.t = setTimeout(sync, 60); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+})();

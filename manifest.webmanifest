@@ -31,5 +31,13 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "id": "./",
+  "scope": "./",
+  "orientation": "portrait",
+  "categories": [
+    "education",
+    "lifestyle"
+  ],
+  "description": "Ministério infantil: check-in, avisos e agenda."
 }
