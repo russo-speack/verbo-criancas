@@ -348,7 +348,7 @@ body.gestao { padding: 0; }
 }
 .tools { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
 .tools input[type="text"] { flex: 1 1 280px; max-width: 420px; }
-tbody tr:hover td { background: #f7fafd; }
+@media (hover: hover) and (min-width: 701px) { tbody tr:hover td { background: #f7fafd; } }
 .tbl select { min-width: 150px; }
 tr.edr td, tr.edr:hover td { background: var(--bg); }
 .edgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: var(--s5); }
@@ -477,7 +477,7 @@ tr.edr td, tr.edr:hover td { background: var(--bg); }
 :root[data-theme="dark"] .btn:not(.primary):not(.hl) { border-color: #4c6a94; }
 :root[data-theme="dark"] .btn.primary, :root[data-theme="dark"] .pills button[aria-pressed="true"], :root[data-theme="dark"] .fams button[aria-pressed="true"], :root[data-theme="dark"] .modebar button[aria-pressed="true"], :root[data-theme="dark"] .anav button[aria-current="page"] { background: #1d5aa6; border-color: #1d5aa6; color: #fff; }
 :root[data-theme="dark"] .stat.main { background: #1d5aa6; border-color: #1d5aa6; }
-:root[data-theme="dark"] tbody tr:hover td { background: #1a2d47; }
+@media (hover: hover) and (min-width: 701px) { :root[data-theme="dark"] tbody tr:hover td { background: #1a2d47; } }
 :root[data-theme="dark"] input, :root[data-theme="dark"] select, :root[data-theme="dark"] textarea { background: #0f1c2e; color: var(--fg); border-color: var(--field); }
 :root[data-theme="dark"] .gbtn { background: #fff; color: #123b70; }
 :root[data-theme="dark"] .sk { background: linear-gradient(90deg, #1b2c44 25%, #24395a 50%, #1b2c44 75%); background-size: 200% 100%; }
@@ -521,3 +521,19 @@ tr.edr td, tr.edr:hover td { background: var(--bg); }
   .drawer .dfoot .sun { display: none; } :root[data-theme="dark"] .drawer .dfoot .sun { display: block; } :root[data-theme="dark"] .drawer .dfoot .moon { display: none; }
 }
 @media (min-width: 861px) { .shell .page { display: contents; } }
+
+/* sem o "espaço" de arrastar: a tela não estica além do topo; o gesto de atualizar mostra uma coroa */
+html { background: var(--bg); overscroll-behavior-y: none; }
+body { overscroll-behavior-y: none; }
+.appbar { min-height: 64px; padding: var(--s3) var(--s4); padding-top: calc(var(--s3) + env(safe-area-inset-top, 0px)); }
+.appbar .logo { font-size: 19px; gap: 3px; }
+.appbar .logo .cr { width: .9em; height: .45em; }
+.appbar .role strong { font-size: 15px; }
+.appbar .role small { font-size: 12px; }
+.pbtn { min-height: 40px; font-size: 13px; padding: 0 var(--s3); }
+.appbar .iconbtn, .appbar .thbtn { width: 40px; height: 40px; }
+.appbar .rolewrap { gap: var(--s2); }
+#ptr { position: fixed; left: 50%; top: 0; z-index: 60; width: 44px; height: 44px; margin-left: -22px; border-radius: 50%; background: var(--navy); display: grid; place-items: center; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); opacity: 0; transform: translateY(-60px); pointer-events: none; }
+#ptr svg { width: 24px; height: 12px; }
+#ptr.go svg { animation: ptrpulse .7s ease-in-out infinite; }
+@keyframes ptrpulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.35); } }

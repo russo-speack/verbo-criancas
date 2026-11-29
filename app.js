@@ -1201,3 +1201,22 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.shee
 if ($('#logo-h')) $('#logo-h').innerHTML = logoH();
 if (cloudOn()) Cloud.boot();
 render();
+
+
+/* puxar para atualizar: uma coroa pequena aparece e a tela recarrega os dados */
+(function () {
+  const el = document.createElement('div'); el.id = 'ptr'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = CROWN; document.body.appendChild(el);
+  let y0 = null, dy = 0, busy = false;
+  const TH = 80;
+  const blocked = () => busy || document.querySelector('.sheet, .shell.open, .modal') || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '');
+  const show = d => { el.style.transition = 'none'; el.style.opacity = Math.min(1, d / TH); el.style.transform = 'translateY(' + (Math.min(d, 110) - 56) + 'px) rotate(' + (d * 2) + 'deg)'; };
+  const hide = () => { el.style.transition = 'transform .25s, opacity .25s'; el.style.opacity = 0; el.style.transform = 'translateY(-60px)'; el.classList.remove('go'); };
+  document.addEventListener('touchstart', e => { y0 = (window.scrollY <= 0 && e.touches.length === 1 && !blocked()) ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  document.addEventListener('touchmove', e => { if (y0 === null) return; dy = e.touches[0].clientY - y0; if (dy > 0 && window.scrollY <= 0) show(dy); else if (dy <= 0) { hide(); y0 = null; } }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if (y0 === null) return; y0 = null;
+    if (dy < TH) { hide(); return; }
+    busy = true; el.style.transition = 'transform .2s'; el.style.opacity = 1; el.style.transform = 'translateY(24px)'; el.classList.add('go');
+    setTimeout(() => location.reload(), 650);
+  }, { passive: true });
+})();

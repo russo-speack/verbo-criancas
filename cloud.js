@@ -281,7 +281,7 @@
     const snap = await db.collection('users').doc(user.uid).get();
     const p = snap.exists ? Object.assign({}, snap.data(), { id: user.uid }) : null;
     if (!p) { await auth.signOut(); return { err: 'A senha está certa, mas este acesso ainda não foi liberado no sistema. Peça ao administrador para criar o seu acesso em Gestão > Acessos.' }; }
-    if (!appRoles(app).includes(p.role)) { await auth.signOut(); return { err: app === 'gestao' ? 'Este acesso é do app das famílias e da equipe de sala, não da Gestão.' : 'Este acesso é da Gestão. Entre pelo endereço da Gestão (gestao.html).' }; }
+    if (!appRoles(app).includes(p.role)) { await auth.signOut(); return { err: 'Este acesso não pode entrar por aqui. Fale com a coordenação.' }; }
     if (p.active === false) { await auth.signOut(); return { err: p.pending ? 'Seu cadastro ainda aguarda a autorização do administrador.' : 'Esta conta está desativada. Fale com a coordenação.' }; }
     adopt(p);
     return { user: p };
