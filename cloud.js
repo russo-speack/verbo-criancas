@@ -7,8 +7,10 @@
 (function () {
   const cfg = window.VERBO_FIREBASE || {};
   const MODE = (document.body && document.body.dataset.app) || 'familia';
-  const C = window.Cloud = { enabled: !!(cfg.apiKey && cfg.projectId), ready: false, profile: null, anon: false, needsSetup: false, app: null };
+  const C = window.Cloud = { enabled: !!(cfg.apiKey && cfg.projectId), ready: false, profile: null, anon: false, needsSetup: false, app: null, booting: false };
   if (!C.enabled) return;
+  C.booting = true; // até saber se há alguém logado, o app mostra o esqueleto de carregamento
+  setTimeout(() => { if (C.booting) { C.booting = false; if (window.render) try { render(); } catch (e) { /* sem tela ainda */ } } }, 10000);
 
   const SDK = 'https://www.gstatic.com/firebasejs/10.12.5/';
   let auth, db, unsubs = [], loaded = {}, last = {}, loggingIn = false, pending = false, visitAlertsFam = null, anonKidsSeen = false, readyResolve;
@@ -216,7 +218,7 @@
   function init() {
     firebase.initializeApp(cfg);
     auth = firebase.auth(); db = firebase.firestore();
-    auth.onAuthStateChanged(async u => {
+    auth.onAuthStateChanged(async u => { try { await (async () => {
       if (loggingIn) return;
       if (!u) { resetLocal(); C.anon = false; watchPublic(); render(); return; }
       if (u.isAnonymous || MODE === 'visitante') { C.anon = true; C.profile = null; listenAnon(u); render(); return; }
@@ -227,7 +229,7 @@
       // a sessão de outro app neste aparelho não abre este app
       if (!appRoles(MODE === 'gestao' ? 'gestao' : 'familia').includes(prof.role)) { resetLocal(); C.anon = false; watchPublic(); render(); return; }
       adopt(prof);
-    });
+    })(); } finally { if (C.booting) { C.booting = false; try { render(); } catch (e) { /* sem tela ainda */ } } } });
     C.ready = true; readyResolve();
   }
 

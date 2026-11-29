@@ -329,7 +329,7 @@ function screenPerfil(f) {
 function renderParent(me) {
   state.fam = me.fam;
   const f = fam(state.fam), p = state.p;
-  if (!f) return '<div class="app"><div class="scr"><p class="sub">Carregando os dados da família…</p></div></div>';
+  if (!f) return skelHtml();
   const mine = KIDS.filter(k => k.fam === f.id);
   const ids = mine.map(k => k.id);
   const unread = liveAlerts().filter(a => ids.includes(a.kid) && !a.reply).length;
@@ -375,7 +375,7 @@ function roomView(rid) {
 function renderTia(me) {
   state.tia = me.tia;
   const t = tia(), s = state.t;
-  if (!t) return '<div class="app"><div class="scr"><p class="sub">Carregando os dados da equipe…</p></div></div>';
+  if (!t) return skelHtml();
   let head, body, tabbar = false;
   if (s.screen === 'kid') { const k = kid(s.kid); head = bandBack(esc(k.name), esc(k.age) + ' · ' + esc(room(k.room).name)); body = screenDetail(k, true); }
   else if (s.screen === 'room') { head = bandBack(room(s.room).name, 'Visão da sala'); body = roomView(s.room); }
@@ -733,7 +733,9 @@ function labelTables() {
     t.querySelectorAll('tbody tr').forEach(tr => Array.from(tr.children).forEach((td, i) => { if (td.tagName === 'TD' && td.colSpan === 1 && h[i]) td.dataset.l = h[i]; }));
   });
 }
+const skelHtml = () => '<div class="app skel" role="status" aria-busy="true" aria-label="Carregando"><div class="skbar"><span class="sk sk-logo"></span></div><div class="skbody"><span class="sk sk-line w50"></span><span class="sk sk-card"></span><span class="sk sk-card"></span><span class="sk sk-card short"></span></div></div>';
 function render() {
+  if (cloudOn() && Cloud.booting) { $('#app').innerHTML = skelHtml(); return; }
   $('#app').innerHTML = MODE === 'gestao' ? renderGestao() : MODE === 'visitante' ? renderVisitor() : renderFamilia();
   labelTables();
   $('#layer').innerHTML = renderSheet();
@@ -793,9 +795,9 @@ document.addEventListener('click', e => {
   }
   if (d.google) {
     const app = d.google; if (!cloudOn()) return;
-    const old = t.innerHTML; t.disabled = true; t.textContent = 'Abrindo o Google…';
+    const old = t.innerHTML; t.disabled = true; t.classList.add('busy'); t.textContent = 'Abrindo o Google…';
     Cloud.loginGoogle(app).then(r => {
-      if (r.cancelled) { t.disabled = false; t.innerHTML = old; return; }
+      if (r.cancelled) { t.disabled = false; t.classList.remove('busy'); t.innerHTML = old; return; }
       if (r.info) { state.lerr[app] = null; state.lok = r.info; render(); return; }
       if (r.err) { state.lerr[app] = r.err; state.lok = ''; render(); return; }
       state.lerr[app] = null; state.lok = '';
@@ -947,7 +949,7 @@ document.addEventListener('submit', e => {
     state.lval[app] = user;
     if (cloudOn()) {
       if (!user || !pass) { state.lerr[app] = LOGIN_COPY[app].empty; render(); return; }
-      const btn = e.target.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Entrando…'; }
+      const btn = e.target.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.classList.add('busy'); btn.textContent = 'Entrando…'; }
       Cloud.login(app, user, pass).then(r => {
         if (r.err) { state.lerr[app] = r.err; render(); const pf = $('#l-pass'); if (pf) pf.focus(); return; }
         state.lerr[app] = null; state.lval[app] = '';
