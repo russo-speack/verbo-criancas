@@ -72,6 +72,7 @@ const rnd4 = () => { try { return 1000 + crypto.getRandomValues(new Uint32Array(
 const normCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const codeOk = (typed, code) => { const t = normCode(typed), c = normCode(code); return !!t && (t === c || (/^\d{4,}$/.test(t) && c.endsWith(t))); };
 const hm = n => { const h = Math.floor(n / 60); return (h ? h + 'h ' : '') + (n % 60) + 'min'; };
+const tiaOf = id => TIAS.find(x => x.id === id);
 const tia = () => TIAS.find(x => x.id === state.tia);
 const inRoom = id => (cloudOn() && Cloud.useCounts()) ? ((state.counts || {})[id] || 0) : KIDS.filter(k => k.room === id && k.status === 'in').length;
 const kidAlerts = id => liveAlerts().filter(a => a.kid === id);
@@ -96,7 +97,7 @@ const actor = () => { const u = USERS.find(x => x.id === state.sess.gestao); ret
 const digits = s => String(s).replace(/\D/g, '');
 const newPass = () => 'v' + (1000 + Math.floor(Math.random() * 9000));
 const canManage = () => { const u = USERS.find(x => x.id === state.sess.gestao); return !!u && u.role !== 'recepcao'; };
-const appRoles = app => app === 'gestao' ? STAFF_ROLES : ['pais', 'tia'];
+const appRoles = app => app === 'gestao' ? STAFF_ROLES : ['pais', 'tia'].concat(STAFF_ROLES);
 
 // Devolve a pessoa conectada no app. Se a conta foi desativada enquanto a pessoa estava dentro, a sessão cai.
 function sessUser(app) {
@@ -409,6 +410,9 @@ function visitorsTab() {
 
 // quem é da equipe e também responsável por uma família troca de área sem sair da conta
 function withSwitch(html, u) {
+  if (u && STAFF_ROLES.includes(u.role) && html.indexOf('class="tabbar"') >= 0) {
+    return html.replace('<div class="scr">', '<div class="modebar" role="group" aria-label="Trocar de área"><button type="button" aria-pressed="true">Minha sala</button><button type="button" data-goto="gestao.html" aria-pressed="false">Painel de administração</button></div><div class="scr">');
+  }
   if (!u || !u.fam || html.indexOf('class="tabbar"') < 0) return html;
   const b = (m, l) => '<button type="button" data-mode="' + m + '" aria-pressed="' + (state.mode === m) + '">' + l + '</button>';
   return html.replace('<div class="scr">', '<div class="modebar" role="group" aria-label="Trocar de área">' + b('equipe', 'Equipe') + b('familia', 'Minha família') + '</div><div class="scr">');
@@ -614,7 +618,7 @@ function acessosTable() {
   const list = USERS.filter(u => !u.replaced).filter(u => f === 'todos' || (f === 'pais' && u.role === 'pais') || (f === 'tias' && u.role === 'tia') || (f === 'gestao' && STAFF_ROLES.includes(u.role))).filter(u => !q || (u.name + ' ' + (u.login || '') + ' ' + (u.phone || '')).toLowerCase().includes(q));
   if (!list.length) return '<div class="empty">Nenhum acesso encontrado.</div>';
   const rows = list.map(u => '<tr><td><strong>' + esc(u.name) + '</strong></td><td>' + ROLES[u.role] + (u.role === 'tia' ? '<select class="mini" data-ulink="' + esc(u.id) + '" aria-label="Família de ' + esc(u.name) + '"><option value="">Sem família</option>' + famOpts(u.fam) + '</select>' : '') + '</td><td>' + esc(u.login || u.phone) + '</td><td><span class="chip ' + (u.active ? 'ok' : u.pending ? 'sun' : 'left') + '">' + (u.active ? 'Ativo' : u.pending ? 'Pendente' : 'Desativado') + '</span>' + (u.must ? '<div class="meta">Vai trocar a senha</div>' : '') + '</td><td><div class="acts">' +
-    (u.id === me.id ? '<span class="meta">Você</span><button type="button" class="btn sm" data-mypw>Alterar minha senha</button>' : u.pending ? '<button type="button" class="btn primary sm" data-pauth="' + esc(u.id) + '">Autorizar</button><button type="button" class="btn sm" data-pdeny="' + esc(u.id) + '">Recusar</button>' : '<button type="button" class="btn sm" data-uedit="' + esc(u.id) + '">Editar login e senha</button><button type="button" class="btn sm" data-utoggle="' + esc(u.id) + '">' + (u.active ? 'Desativar' : 'Reativar') + '</button>') +
+    (u.id === me.id ? '<span class="meta">Você</span><button type="button" class="btn sm" data-mypw>Alterar minha senha</button>' + (me.role === 'admin' ? '<button type="button" class="btn sm" data-myroom>' + (u.tia ? 'Minha sala de hoje' : 'Também atuo em sala') + '</button>' : '') + '' : u.pending ? '<button type="button" class="btn primary sm" data-pauth="' + esc(u.id) + '">Autorizar</button><button type="button" class="btn sm" data-pdeny="' + esc(u.id) + '">Recusar</button>' : '<button type="button" class="btn sm" data-uedit="' + esc(u.id) + '">Editar login e senha</button><button type="button" class="btn sm" data-utoggle="' + esc(u.id) + '">' + (u.active ? 'Desativar' : 'Reativar') + '</button>') +
     '</div></td></tr>').join('');
   return '<div class="tbl"><table><thead><tr><th>Nome</th><th>Perfil</th><th>Login</th><th>Estado</th><th>Ações</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
 }
@@ -640,9 +644,9 @@ function renderGestao() {
   const body = ({ painel: gPainel, familias: gFamilias, equipe: gEquipe, agenda: gAgenda, relatorios: gRelatorios, acessos: gAcessos, registro: gRegistro })[state.g]();
   const cur = SECTIONS.find(x => x[0] === state.g), ini = esc((u.name || '?').trim().charAt(0).toUpperCase());
   const drawer = '<div class="drawer" aria-label="Menu"><div class="duser"><span class="dav">' + ini + '</span><div><strong>' + esc(u.name) + '</strong><small>' + ROLES[u.role] + '</small></div></div>' + nav.replace('aria-label="Seções da gestão"', 'aria-label="Seções"') +
-    '<div class="dfoot"><button type="button" data-themetoggle><span class="moon">' + IC.moon + '</span><span class="sun">' + IC.sun + '</span>Modo claro / escuro</button><button type="button" data-logout>' + IC.out + 'Sair</button></div></div>';
+    '<div class="dfoot">' + (u.tia ? '<button type="button" data-goto="index.html">' + IC.door + 'Minha sala (app da equipe)</button>' : '') + '<button type="button" data-themetoggle><span class="moon">' + IC.moon + '</span><span class="sun">' + IC.sun + '</span>Modo claro / escuro</button><button type="button" data-logout>' + IC.out + 'Sair</button></div></div>';
   const mbar = '<header class="mbar"><button type="button" class="mburger" data-menu aria-label="Abrir menu">' + IC.menu + '</button><span class="mtitle">' + esc(cur ? cur[1] : '') + '</span>' + themeBtn() + '</header>';
-  return '<div class="shell' + (state.menu ? ' open' : '') + '"><aside class="side"><div class="sbrand">' + logoS() + '</div>' + nav + '<div class="suser"><div><strong>' + esc(u.name) + '</strong><small>' + ROLES[u.role] + '</small></div>' + themeBtn() + '<button type="button" class="btn sm" data-logout>Sair</button></div></aside>' + drawer +
+  return '<div class="shell' + (state.menu ? ' open' : '') + '"><aside class="side"><div class="sbrand">' + logoS() + '</div>' + nav + '<div class="suser"><div><strong>' + esc(u.name) + '</strong><small>' + ROLES[u.role] + '</small></div>' + themeBtn() + (u.tia ? '<button type="button" class="btn sm" data-goto="index.html">Minha sala</button>' : '') + '<button type="button" class="btn sm" data-logout>Sair</button></div></aside>' + drawer +
     '<div class="page">' + mbar + '<main class="smain">' + body + '</main><button type="button" class="scrim" data-menuclose aria-label="Fechar menu"></button></div></div>';
 }
 
@@ -701,11 +705,17 @@ function renderSheet() {
     const roles = u.role === 'pais' ? '' : '<label class="form">Perfil<select id="ue-r">' + [['tia', 'Equipe de sala (tia)'], ['recepcao', 'Recepção'], ['coord', 'Coordenação'], ['admin', 'Administrador']].map(x => '<option value="' + x[0] + '"' + (u.role === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label>';
     return '<div class="overlay" data-close><div class="sheet" role="dialog" aria-modal="true" aria-label="Editar acesso" data-sheet><h2>Editar acesso</h2><p class="meta">' + ROLES[u.role] + '. Mude o que precisar e salve.</p>' +
       '<form class="form" id="ue" data-uid="' + esc(u.id) + '" autocomplete="off"><label>Nome<input type="text" id="ue-n" maxlength="80" value="' + esc(u.name) + '"></label>' +
-      '<label>Login (telefone, e-mail ou usuário)<input type="text" id="ue-l" autocapitalize="none" value="' + esc(u.login || u.phone || '') + '"></label>' + roles +
+      '<label>Login (telefone, e-mail ou usuário)<input type="text" id="ue-l" autocapitalize="none" value="' + esc(u.login || u.phone || '') + '"></label>' + roles + (STAFF_ROLES.includes(u.role) ? '<label class="form">Também atua em sala?<select id="ue-room"><option value="">Não</option>' + ROOMS.map(r => '<option value="' + esc(r.id) + '"' + (u.tia && (tiaOf(u.tia) || {}).room === r.id ? ' selected' : '') + '>' + esc(r.name) + '</option>').join('') + '</select></label>' : '') +
       '<label>Nova senha<span class="passrow"><input type="text" id="ue-p" autocomplete="off" autocapitalize="none" placeholder="Em branco = manter a senha atual"><button type="button" class="link" data-ugen>Gerar</button></span></label>' +
       '<label class="check"><input type="checkbox" id="ue-m" checked><span>Pedir que a pessoa troque a senha no primeiro acesso.</span></label>' +
       '<div class="actions"><button type="submit" class="btn primary">Salvar</button><button type="button" class="btn" data-cancel>Cancelar</button></div>' +
       '<button type="button" class="link" data-udel="' + esc(u.id) + '">Excluir este acesso</button></form></div></div>';
+  }
+  if (s.type === 'myroom') {
+    const me = sessUser('gestao'), cur = me && me.tia ? (tiaOf(me.tia) || {}).room : '';
+    return '<div class="overlay" data-close><div class="sheet" role="dialog" aria-modal="true" aria-label="Minha sala" data-sheet><h2>Minha sala</h2><p class="meta">Se você também é tio ou tia, escolha a sala. Assim você usa só um aplicativo: entra na sua sala e, quando precisar, abre o painel de administração por ele.</p>' +
+      '<form class="form" id="mr" autocomplete="off"><label>Sala de hoje<select id="mr-r"><option value="">Não atuo em sala</option>' + ROOMS.map(r => '<option value="' + esc(r.id) + '"' + (r.id === cur ? ' selected' : '') + '>' + esc(r.name) + '</option>').join('') + '</select></label>' +
+      '<div class="actions"><button type="submit" class="btn primary">Salvar</button><button type="button" class="btn" data-cancel>Cancelar</button></div></form></div></div>';
   }
   if (s.type === 'mypw') {
     return '<div class="overlay" data-close><div class="sheet" role="dialog" aria-modal="true" aria-label="Alterar minha senha" data-sheet><h2>Alterar minha senha</h2>' +
@@ -820,6 +830,7 @@ document.addEventListener('click', e => {
     return;
   }
   if (d.uedit) { state.sheet = { type: 'uedit', uid: d.uedit }; return render(); }
+  if ('myroom' in d) { state.sheet = { type: 'myroom' }; return render(); }
   if ('mypw' in d) { state.sheet = { type: 'mypw', err: '' }; return render(); }
   if ('ugen' in d) { const el = $('#ue-p'); if (el) { el.value = Cloud.genPass(); el.focus(); } return; }
   if (d.udel) {
@@ -840,6 +851,7 @@ document.addEventListener('click', e => {
     endService(); render(); toast('Culto encerrado. O total foi para os relatórios.'); return;
   }
   if ('toggle' in d) { if (!state.open && staleN()) endService(); state.open = !state.open; log(actor(), state.open ? 'Check-in aberto para o culto.' : 'Check-in fechado.'); render(); toast(state.open ? 'Check-in aberto. As famílias já podem entrar.' : 'Check-in fechado.'); return; }
+  if (d.goto) { location.href = d.goto; return; }
   if ('themetoggle' in d) { if (window.vcTheme) vcTheme(); return; }
   if ('menu' in d) { state.menu = true; const sh = $('.shell'); if (sh) sh.classList.add('open'); return; }
   if ('menuclose' in d) { state.menu = false; const sh = $('.shell'); if (sh) sh.classList.remove('open'); return; }
@@ -1018,10 +1030,20 @@ document.addEventListener('submit', e => {
     const btn = e.target.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Salvando…'; }
     const rr = $('#ue-r'), data = { uid: e.target.dataset.uid, name: $('#ue-n').value.trim(), login: $('#ue-l').value.trim(), pass: $('#ue-p').value.trim(), must: $('#ue-m').checked };
     if (rr) data.role = rr.value;
-    Cloud.call('updateAccount', data).then(r => {
+    const rm = $('#ue-room'); data.room = rm ? rm.value : null;
+    Cloud.call('updateAccount', data).then(async r => {
+      if (data.room !== null) await Cloud.call('setTia', { uid: r.uid, room: data.room });
       state.sheet = null; log(actor(), 'Acesso de ' + data.name + ' alterado' + (data.pass ? ' (senha nova).' : '.'));
       state.notice = { title: 'Acesso salvo: ' + data.name, text: 'Login: ' + r.login + (data.pass ? '. Senha: ' + data.pass + '. ' + (data.must ? 'A pessoa troca a senha no primeiro acesso.' : '') : '. A senha continua a mesma.') };
       render();
+    }).catch(err => { toast(err.message); if (btn) { btn.disabled = false; btn.textContent = 'Salvar'; } });
+    return;
+  }
+  if (id === 'mr') {
+    e.preventDefault(); const me = sessUser('gestao'); if (!me) return;
+    const btn = e.target.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Salvando…'; }
+    Cloud.call('setTia', { uid: me.id, room: $('#mr-r').value }).then(r => {
+      me.tia = r.tia || ''; state.sheet = null; render(); toast(r.tia ? 'Pronto! Você agora também usa o app da equipe.' : 'Salvo.');
     }).catch(err => { toast(err.message); if (btn) { btn.disabled = false; btn.textContent = 'Salvar'; } });
     return;
   }

@@ -205,7 +205,11 @@
   }
 
   function adopt(p) {
-    C.profile = p; C.anon = false; C.app = appOf(p.role); state.prefs = { fotos: !!(p.prefs && p.prefs.fotos) };
+    // um só app: quem é da gestão e também atua em sala abre a sala; quem é só da gestão vai direto ao painel
+    if (MODE !== 'gestao' && !['pais', 'tia'].includes(p.role)) {
+      if (!p.tia) { location.replace('gestao.html'); return; }
+    }
+    C.profile = p; C.anon = false; C.app = (MODE !== 'gestao' && p.tia && !['pais', 'tia'].includes(p.role)) ? 'tias' : appOf(p.role); state.prefs = { fotos: !!(p.prefs && p.prefs.fotos) };
     USERS.splice(0, USERS.length, p);
     state.sess = { pais: null, tias: null, gestao: null }; state.sess[C.app] = p.id;
     if (C.app === 'pais') { state.fam = p.fam; state.p = newP(); }
@@ -499,7 +503,24 @@
   }
 
   C.genPass = genPass;
+  // liga (ou desliga) a pessoa da gestão a uma sala, para ela usar só um aplicativo
+  async function setTia(d) {
+    if (!C.profile || C.profile.role !== 'admin') throw new Error('Só o administrador define isso.');
+    const ref = db.collection('users').doc(String(d.uid)), s = await ref.get();
+    if (!s.exists) throw new Error('Acesso não encontrado.');
+    const u = s.data(), room = String(d.room || '');
+    if (!room) {
+      if (u.tia) { await db.collection('tias').doc(u.tia).delete().catch(() => {}); await ref.update({ tia: '' }); }
+      return { ok: true, tia: '' };
+    }
+    if (!ROOMS.some(r => r.id === room)) throw new Error('Sala não encontrada.');
+    const id = u.tia || ('t' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3));
+    await db.collection('tias').doc(id).set({ id, name: String(u.name || '').slice(0, 80), room });
+    if (u.tia !== id) await ref.update({ tia: id });
+    return { ok: true, tia: id };
+  }
   C.call = async function (name, data) {
+    if (name === 'setTia') return setTia(data);
     if (name === 'createAccount') return createAccount(data);
     if (name === 'resetPassword') return resetPassword(data);
     if (name === 'updateAccount') return updateAccount(data);
