@@ -519,7 +519,19 @@
     if (u.tia !== id) await ref.update({ tia: id });
     return { ok: true, tia: id };
   }
+  async function wipeCol(name) {
+    for (let n = 0; n < 50; n++) {
+      const snap = await db.collection(name).limit(400).get();
+      if (snap.empty) return;
+      const b = db.batch(); snap.docs.forEach(d => b.delete(d.ref)); await b.commit();
+    }
+  }
   C.call = async function (name, data) {
+    if (name === 'wipe') {
+      if (!C.profile || C.profile.role !== 'admin') throw new Error('Só o administrador apaga dados.');
+      if (data.what === 'audit') { await wipeCol('audit'); last.audit = {}; } else { await wipeCol('alerts'); last.alerts = {}; }
+      return { ok: true };
+    }
     if (name === 'setTia') return setTia(data);
     if (name === 'createAccount') return createAccount(data);
     if (name === 'resetPassword') return resetPassword(data);

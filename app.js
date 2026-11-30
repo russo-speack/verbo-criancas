@@ -533,26 +533,31 @@ function famTable() {
     return !q || (f.name + ' ' + guards(f).join(' ') + ' ' + (f.phone || '') + ' ' + ks.map(k => k.name).join(' ')).toLowerCase().includes(q);
   });
   if (!list.length) return '<div class="empty">' + (FAMS.length ? 'Nenhuma família encontrada.' : 'Nenhuma família cadastrada ainda. Toque em Nova família para começar.') + '</div>';
-  const rows = list.map(f => {
-    const ks = KIDS.filter(k => k.fam === f.id), ed = state.fedit === f.id, gl = guards(f), fid = esc(f.id);
-    const acc = USERS.find(u => u.fam === f.id && u.role === 'pais');
-    const ph = acc && acc.prefs ? (acc.prefs.fotos ? '<span class="chip ok">Autorizadas</span>' : '<span class="chip left">Não autorizadas</span>') : '<span class="meta">Sem resposta</span>';
-    const edit = ed ? '<tr class="edr"><td colspan="5"><div class="edgrid"><div>' +
-      '<p class="sec">Dados da família</p><form class="form inline" id="fe" data-fid="' + fid + '" autocomplete="off"><label>Sobrenome / nome<input type="text" id="fe-n" maxlength="80" value="' + esc(f.name) + '"></label><label>Telefone de contato<input type="tel" id="fe-p" maxlength="30" value="' + esc(f.phone) + '"></label><button type="submit" class="btn primary">Salvar dados</button></form>' +
-      '<p class="hint">O telefone usado no login do responsável não muda aqui. Para trocá-lo, crie um novo acesso em Acessos.</p>' +
-      '<p class="sec" style="margin-top:16px">Autorizados a retirar</p>' + gl.map((g, i) => '<div class="grow">' + esc(g) + (gl.length > 1 ? ' <button type="button" class="link" data-grm="' + fid + ':' + i + '">Remover</button>' : '') + '</div>').join('') +
-      '<form class="form inline" id="ga" data-fid="' + fid + '" autocomplete="off"><label>Nome completo<input type="text" id="ga-n" maxlength="80"></label><label>Quem é<select id="ga-r">' + RELS.map(r => '<option>' + r + '</option>').join('') + '</select></label><button type="submit" class="btn primary">Incluir pessoa</button></form>' +
-      '<button type="button" class="btn sm danger" data-fdel="' + fid + '">Excluir esta família</button></div>' +
-      '<div><p class="sec">Crianças</p>' + ks.map(k => '<div class="grow">' + esc(k.name) + ' <button type="button" class="link" data-kedit="' + esc(k.id) + '">Editar</button> <button type="button" class="link" data-kdel="' + esc(k.id) + '">Excluir</button></div>' + (state.kedit === k.id ? kidEditForm(k) : '')).join('') +
-      '<p class="sec" style="margin-top:16px">Incluir criança</p><form class="form inline" id="ka" data-fid="' + fid + '" autocomplete="off"><label>Nome<input type="text" id="ka-n" maxlength="80"></label><label>Idade<select id="ka-a">' + ageOpts(3) + '</select></label><label>Alergias ou cuidados<input type="text" id="ka-o" maxlength="300" placeholder="Opcional"></label><button type="submit" class="btn primary">Incluir criança</button></form></div></div></td></tr>' : '';
-    return '<tr><td><strong>Família ' + esc(f.name) + '</strong>' + (f.visitor ? ' <span class="chip sun">Visitante</span>' : '') + '<div class="meta">' + esc(f.phone) + '</div></td>' +
-      '<td>' + (ks.map(k => '<div class="kmini">' + avatar(k, 'sm') + '<span>' + esc(k.name) + ' <span class="meta">· ' + esc(k.age) + ' · ' + esc(room(k.room).name) + '</span>' + (k.note ? '<span class="chip hot">' + esc(k.note) + '</span>' : '') + '</span></div>').join('') || '<span class="meta">Nenhuma</span>') + '</td>' +
-      '<td>' + gl.length + '</td><td>' + ph + '</td><td><button type="button" class="btn sm" data-fedit="' + fid + '">' + (ed ? 'Fechar' : 'Editar') + '</button></td></tr>' + edit;
-  }).join('');
-  return '<div class="tbl"><table><thead><tr><th>Família</th><th>Crianças</th><th>Autorizados</th><th>Fotos</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  return '<div class="frows">' + list.map(f => {
+    const ks = KIDS.filter(k => k.fam === f.id), fid = esc(f.id), alg = ks.some(k => k.note);
+    return '<button type="button" class="frow" data-fedit="' + fid + '"><span class="fmain"><strong>Família ' + esc(f.name) + '</strong>' +
+      '<span class="meta">' + (ks.length ? ks.map(k => esc(k.name)).join(', ') : 'Sem crianças cadastradas') + '</span></span>' +
+      '<span class="fchips">' + (f.visitor ? '<span class="chip sun">Visitante</span>' : '') + (alg ? '<span class="chip hot">Alergia</span>' : '') + '<span class="chip">' + ks.length + (ks.length === 1 ? ' criança' : ' crianças') + '</span></span><span class="chev" aria-hidden="true">›</span></button>';
+  }).join('') + '</div>';
+}
+
+/* tela de uma família: tudo se corrige aqui dentro */
+function famDetail(f) {
+  const ks = KIDS.filter(k => k.fam === f.id), gl = guards(f), fid = esc(f.id);
+  const acc = USERS.find(u => u.fam === f.id && u.role === 'pais');
+  const ph = acc && acc.prefs ? (acc.prefs.fotos ? '<span class="chip ok">Fotos autorizadas</span>' : '<span class="chip left">Fotos não autorizadas</span>') : '<span class="meta">Fotos: sem resposta</span>';
+  return noticeHtml() + '<div class="head"><div><button type="button" class="btn sm" data-fedit="' + fid + '">‹ Voltar às famílias</button><h1 style="margin-top:12px">Família ' + esc(f.name) + '</h1><p class="sub">' + esc(f.phone || 'Sem telefone') + (f.visitor ? ' · visitante' : '') + ' · ' + ks.length + (ks.length === 1 ? ' criança' : ' crianças') + '</p></div></div>' +
+    '<section class="panel"><h2>Dados da família</h2><form class="form inline" id="fe" data-fid="' + fid + '" autocomplete="off"><label>Sobrenome / nome<input type="text" id="fe-n" maxlength="80" value="' + esc(f.name) + '"></label><label>Telefone de contato<input type="tel" id="fe-p" maxlength="30" value="' + esc(f.phone) + '"></label><button type="submit" class="btn primary">Salvar dados</button></form>' +
+    '<p class="hint">O login do responsável não muda aqui. Para trocá-lo, use Acessos.</p><div>' + ph + '</div></section>' +
+    '<section class="panel"><h2>Crianças</h2>' + (ks.map(k => '<div class="grow"><span class="kmini">' + avatar(k, 'sm') + '<span><strong>' + esc(k.name) + '</strong> <span class="meta">· ' + esc(k.age) + ' · ' + esc(room(k.room).name) + '</span>' + (k.note ? ' <span class="chip hot">' + esc(k.note) + '</span>' : '') + '</span></span><span class="gacts"><button type="button" class="btn sm" data-kedit="' + esc(k.id) + '">' + (state.kedit === k.id ? 'Fechar' : 'Editar') + '</button><button type="button" class="btn sm danger" data-kdel="' + esc(k.id) + '">Excluir</button></span></div>' + (state.kedit === k.id ? kidEditForm(k) : '')).join('') || '<p class="hint">Nenhuma criança ainda.</p>') +
+    '<h3>Incluir criança</h3><form class="form inline" id="ka" data-fid="' + fid + '" autocomplete="off"><label>Nome<input type="text" id="ka-n" maxlength="80"></label><label>Idade<select id="ka-a">' + ageOpts(3) + '</select></label><label>Alergias ou cuidados<input type="text" id="ka-o" maxlength="300" placeholder="Opcional"></label><button type="submit" class="btn primary">Incluir criança</button></form></section>' +
+    '<section class="panel"><h2>Autorizados a retirar</h2>' + gl.map((g, i) => '<div class="grow"><span>' + esc(g) + '</span>' + (gl.length > 1 ? '<span class="gacts"><button type="button" class="btn sm danger" data-grm="' + fid + ':' + i + '">Remover</button></span>' : '') + '</div>').join('') +
+    '<h3>Incluir pessoa</h3><form class="form inline" id="ga" data-fid="' + fid + '" autocomplete="off"><label>Nome completo<input type="text" id="ga-n" maxlength="80"></label><label>Quem é<select id="ga-r">' + RELS.map(r => '<option>' + r + '</option>').join('') + '</select></label><button type="submit" class="btn primary">Incluir pessoa</button></form></section>' +
+    '<section class="panel"><button type="button" class="btn danger" data-fdel="' + fid + '">Excluir esta família</button></section>';
 }
 
 function gFamilias() {
+  if (state.fedit) { const fo = FAMS.find(x => x.id === state.fedit); if (fo) return famDetail(fo); state.fedit = null; }
   const form = state.gform ? '<form class="form inline" id="nf" autocomplete="off"><label>Sobrenome da família<input type="text" id="nf-s"></label><label>Responsável<input type="text" id="nf-g" placeholder="Nome completo"></label><label>Telefone<input type="tel" id="nf-p" placeholder="(00) 90000-0000"></label><label>Login da família (opcional)<input type="text" id="nf-l" autocapitalize="none" placeholder="Em branco = o telefone"></label><label>Senha (opcional)<input type="text" id="nf-w" autocomplete="off" placeholder="Em branco = gerar automática"></label><label class="check"><input type="checkbox" id="nf-g2"><span>Entra com a conta Google (sem senha). Coloque o e-mail Google no campo Login.</span></label><label>Nome da criança<input type="text" id="nf-n"></label><label>Idade<select id="nf-a">' + ageOpts(3) + '</select></label><label>Alergias ou cuidados<input type="text" id="nf-o" placeholder="Opcional"></label><button type="submit" class="btn primary">Salvar cadastro</button></form>' : '';
   const pills = [['todas', 'Todas'], ['cadastradas', 'Cadastradas'], ['visitantes', 'Visitantes'], ['alergia', 'Com alergia']].map(x => '<button type="button" data-ff="' + x[0] + '" aria-pressed="' + (state.ff === x[0]) + '">' + x[1] + '</button>').join('');
   return noticeHtml() + '<div class="head"><div><h1>Famílias</h1><p class="sub">' + FAMS.length + ' famílias cadastradas</p></div><button type="button" class="btn primary" data-gform>' + (state.gform ? 'Fechar formulário' : 'Nova família') + '</button></div>' + form +
@@ -593,6 +598,7 @@ function gRelatorios() {
 function gRegistro() {
   const rows = state.audit.slice().reverse();
   return '<div><h1>Registro de ações</h1><p class="sub">Quem fez o quê, para dar transparência e segurança ao cuidado das crianças.</p></div>' +
+    '<section class="panel wipe"><h2>Limpar dados de teste</h2><p class="hint">Use enquanto está testando, para não misturar com o registro oficial. Famílias, crianças, acessos e agenda <strong>não</strong> são apagados.</p><div class="actions"><button type="button" class="btn danger" data-wipe="dados">Apagar check-ins, avisos e relatórios</button><button type="button" class="btn danger" data-wipe="audit">Apagar o registro de ações</button></div></section>' +
     '<section class="panel">' + (rows.length ? '<ul class="log">' + rows.map(a => '<li><span class="time">' + esc(a.t) + '</span><b>' + esc(a.who) + '</b><span>' + esc(a.text) + '</span></li>').join('') + '</ul>' : '<p class="hint">Ainda não há ações registradas.</p>') + '</section>';
 }
 
@@ -710,6 +716,13 @@ function renderSheet() {
       '<label class="check"><input type="checkbox" id="ue-m" checked><span>Pedir que a pessoa troque a senha no primeiro acesso.</span></label>' +
       '<div class="actions"><button type="submit" class="btn primary">Salvar</button><button type="button" class="btn" data-cancel>Cancelar</button></div>' +
       '<button type="button" class="link" data-udel="' + esc(u.id) + '">Excluir este acesso</button></form></div></div>';
+  }
+  if (s.type === 'wipe') {
+    const dados = s.what === 'dados';
+    return '<div class="overlay" data-close><div class="sheet" role="dialog" aria-modal="true" aria-label="Apagar dados" data-sheet><h2>' + (dados ? 'Apagar dados de check-in' : 'Apagar registro de ações') + '</h2>' +
+      '<p class="meta">' + (dados ? 'Zera as presenças de hoje, o histórico de check-in e check-out de cada criança, os avisos enviados, os cultos dos relatórios e os visitantes. Famílias, crianças, acessos e agenda continuam.' : 'Apaga a lista de “quem fez o quê”. Não dá para desfazer.') + '</p>' +
+      '<form class="form" id="wp" data-what="' + esc(s.what) + '" autocomplete="off"><label>Para confirmar, digite APAGAR<input type="text" id="wp-t" autocapitalize="characters" autocomplete="off"></label>' +
+      '<div class="actions"><button type="submit" class="btn danger">Apagar agora</button><button type="button" class="btn" data-cancel>Cancelar</button></div></form></div></div>';
   }
   if (s.type === 'myroom') {
     const me = sessUser('gestao'), cur = me && me.tia ? (tiaOf(me.tia) || {}).room : '';
@@ -830,6 +843,7 @@ document.addEventListener('click', e => {
     return;
   }
   if (d.uedit) { state.sheet = { type: 'uedit', uid: d.uedit }; return render(); }
+  if (d.wipe) { state.sheet = { type: 'wipe', what: d.wipe }; return render(); }
   if ('myroom' in d) { state.sheet = { type: 'myroom' }; return render(); }
   if ('mypw' in d) { state.sheet = { type: 'mypw', err: '' }; return render(); }
   if ('ugen' in d) { const el = $('#ue-p'); if (el) { el.value = Cloud.genPass(); el.focus(); } return; }
@@ -1037,6 +1051,21 @@ document.addEventListener('submit', e => {
       state.notice = { title: 'Acesso salvo: ' + data.name, text: 'Login: ' + r.login + (data.pass ? '. Senha: ' + data.pass + '. ' + (data.must ? 'A pessoa troca a senha no primeiro acesso.' : '') : '. A senha continua a mesma.') };
       render();
     }).catch(err => { toast(err.message); if (btn) { btn.disabled = false; btn.textContent = 'Salvar'; } });
+    return;
+  }
+  if (id === 'wp') {
+    e.preventDefault();
+    if ($('#wp-t').value.trim().toUpperCase() !== 'APAGAR') { toast('Digite APAGAR para confirmar.'); return; }
+    const what = e.target.dataset.what, btn = e.target.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Apagando…'; }
+    const done = () => { state.sheet = null; state.notice = { title: 'Pronto', text: what === 'dados' ? 'Os dados de teste de check-in, avisos e relatórios foram apagados.' : 'O registro de ações foi apagado.' }; render(); };
+    const fail = err => { toast(err.message || 'Não foi possível apagar.'); if (btn) { btn.disabled = false; btn.textContent = 'Apagar agora'; } };
+    if (what === 'dados') {
+      KIDS.filter(k => k.visitor).forEach(k => KIDS.splice(KIDS.indexOf(k), 1));
+      FAMS.filter(f => f.visitor).forEach(f => FAMS.splice(FAMS.indexOf(f), 1));
+      KIDS.forEach(k => { k.status = 'out'; k.time = ''; k.out = ''; k.by = ''; k.day = ''; k.pick = ''; k.moved = ''; k.visits = []; });
+      state.hist.splice(0, state.hist.length);
+    }
+    (cloudOn() ? Cloud.call('wipe', { what }) : Promise.resolve()).then(() => { if (what === 'dados') state.alerts.splice(0, state.alerts.length); else state.audit.splice(0, state.audit.length); done(); }).catch(fail);
     return;
   }
   if (id === 'mr') {
