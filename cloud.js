@@ -81,7 +81,7 @@
   function apply(col, docs) {
     const arr = COLS()[col], old = last[col] || {};
     const items = docs.map(d => clean(col, Object.assign({}, d.data(), { id: d.id })));
-    if (col === 'rooms' && !items.length) { loaded[col] = true; return; }
+    if (col === 'rooms' && !items.length) { loaded[col] = true; rerender(); return; }
     if (['audit', 'alerts', 'events'].includes(col)) items.sort((a, b) => (a.at || 0) - (b.at || 0));
     // itens criados aqui e ainda não gravados continuam na lista
     const keep = arr.filter(o => o.id && !(o.id in old) && !items.some(i => i.id === o.id));
@@ -101,6 +101,7 @@
 
   function denied(col, e) {
     console.warn('Firestore', col, e && e.code);
+    if (!loaded[col]) { loaded[col] = true; rerender(); } // erro também encerra a espera daquela lista
     if (col === 'invites' || col === 'audit') return; // opcionais: regras antigas não devem derrubar o login
     // só o perfil da própria pessoa decide se o acesso acabou; outra coleção negada não pode desconectar ninguém
     if (col !== 'users') { if (e && e.code === 'permission-denied' && !C.warnedRules) { C.warnedRules = true; toast('Algumas informações não puderam ser carregadas. Peça ao administrador para republicar as regras do Firebase.'); } return; }
@@ -113,6 +114,8 @@
 
   function stop() { unsubs.forEach(u => { try { u(); } catch (e) { /* já encerrado */ } }); unsubs = []; }
 
+  // a tela principal só aparece depois que as listas essenciais chegaram (evita "Família ?" e listas vazias por engano)
+  C.dataReady = () => !C.profile || C.anon || C.dataTimeout || ['families', 'kids', 'alerts', 'rooms'].every(k => loaded[k]);
   function watchPublic() {
     unsubs.push(db.doc('config/main').onSnapshot(s => {
       if (s.exists) { const d = s.data(); state.open = d.open !== false; state.counts = d.counts || {}; state.hist = Array.isArray(d.hist) ? d.hist.slice(-60) : []; state.svc = S(d.svcName, 60) || 'Culto infantil'; state.opens = S(d.opens, 10); }
@@ -127,6 +130,7 @@
 
   function listen(p) {
     stop(); loaded = { audit: p.role !== 'admin' }; last = { audit: {} };
+    C.dataTimeout = false; clearTimeout(C.dataTimer); C.dataTimer = setTimeout(() => { C.dataTimeout = true; try { render(); } catch (x) { /* sem tela */ } }, 7000);
     watchPublic();
     const c = n => db.collection(n);
     sub('rooms', c('rooms')); sub('events', c('events'));

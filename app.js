@@ -849,7 +849,7 @@ function labelTables() {
 const skelHtml = () => '<div class="app skel" role="status" aria-busy="true" aria-label="Carregando"><div class="skbar"><span class="sk sk-logo"></span></div><div class="skbody"><span class="sk sk-line w50"></span><span class="sk sk-card"></span><span class="sk sk-card"></span><span class="sk sk-card short"></span></div></div>';
 let loginErrFresh = false;
 function render() {
-  if (cloudOn() && Cloud.booting) { $('#app').innerHTML = skelHtml(); return; }
+  if (cloudOn() && (Cloud.booting || !Cloud.dataReady())) { $('#app').innerHTML = skelHtml(); return; }
   const lu = $('#l-user'), lp = $('#l-pass'), keep = lu && lp ? { u: lu.value, p: lp.value, f: document.activeElement && document.activeElement.id, t: lp.type } : null;
   $('#app').innerHTML = MODE === 'gestao' ? renderGestao() : MODE === 'visitante' ? renderVisitor() : renderFamilia();
   if (keep) { const nu = $('#l-user'), np = $('#l-pass'); if (nu && np && !loginErrFresh) { if (keep.u) nu.value = keep.u; if (keep.p) np.value = keep.p; if (keep.t === 'text') { np.type = 'text'; const lk = $('.passrow .link'); if (lk) lk.textContent = 'Ocultar'; } if (keep.f === 'l-user' || keep.f === 'l-pass') { const fe = $('#' + keep.f); if (fe) fe.focus({ preventScroll: true }); } } }
