@@ -182,6 +182,10 @@ const ico = d => '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" st
 const IC = {
   back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   cake: ico('<path d="M4 20h16v-7a3 3 0 00-3-3H7a3 3 0 00-3 3z"/><path d="M4 15c2 1.5 4 1.5 6 0s4-1.5 6 0 2.5 1 4 0"/><path d="M12 10V7"/><path d="M12 4c-1 1 0 2 0 2s1-1 0-2z"/>'),
+  mail: ico('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.5 7l8.5 6 8.5-6"/>'),
+  lock: ico('<rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 018 0v3"/>'),
+  eye: ico('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  enter: ico('<path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4"/><path d="M4 12h11"/><path d="M11 8l4 4-4 4"/>'),
   home: ico('<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>'),
   kid: ico('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>'),
   cal: ico('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
@@ -238,10 +242,10 @@ const GICON = '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true
 function loginForm(app) {
   const c = LOGIN_COPY[app], err = state.lerr[app];
   return (app === 'familia' && state.lok ? '<div class="okmsg" role="status">' + esc(state.lok) + '</div>' : '') + '<form class="form" id="lf-' + app + '" data-app="' + app + '" novalidate>' +
-    '<label>' + c.label + '<input type="text" id="l-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="' + esc(state.lval[app]) + '"></label>' +
-    '<label>Senha<span class="passrow"><input type="password" id="l-pass" name="password" autocomplete="current-password"><button type="button" class="link" data-showpass>Mostrar</button></span></label>' +
+    '<label><span class="lbl">' + IC.mail + c.label + '</span><input type="text" id="l-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="' + esc(state.lval[app]) + '"></label>' +
+    '<label><span class="lbl">' + IC.lock + 'Senha</span><span class="passrow"><span class="pw"><input type="password" id="l-pass" name="password" autocomplete="current-password"><button type="button" class="eyeb" data-showpass aria-label="Mostrar ou ocultar a senha">' + IC.eye + '</button></span><button type="button" class="link" data-showpass>Mostrar</button></span></label>' +
     (err ? '<div class="block" role="alert">' + esc(err) + '</div>' : '') +
-    '<button type="submit" class="btn primary wide">Entrar</button>' +
+    '<button type="submit" class="btn hl wide">' + IC.enter + 'Entrar</button>' +
     (cloudOn() ? '<div class="or"><span>ou</span></div><button type="button" class="btn wide gbtn" data-google="' + app + '">' + GICON + 'Entrar com Google</button>' : '') +
     '<button type="button" class="link" data-forgot>Esqueci minha senha</button>' +
     (app === 'familia' && cloudOn() ? '<button type="button" class="link" data-regtia>Sou da equipe e quero me cadastrar</button>' : '') + '</form>';
@@ -254,11 +258,11 @@ function setupBox() {
     (err ? '<div class="block" role="alert">' + esc(err) + '</div>' : '') + '<button type="submit" class="btn primary wide">Criar administrador</button></form></section>';
 }
 
+const lgHero = () => '<div class="lghero">' + themeBtn('thfloat') + '<div class="lgbrand">' + logo(true) + '<p>Aprender. Adorar. Crescer com Jesus.</p><i class="swoosh"></i></div><img class="lgart" src="hero-criancas.jpg" width="738" height="555" alt="" decoding="async"></div>';
 function appLogin(app) {
   const c = LOGIN_COPY[app];
-  if (app === 'gestao') return '<div class="loginbox"><div class="gl-logo">' + themeBtn('thfloat') + logoH() + '<p>Aprender. Adorar. Crescer com Jesus.</p></div><div><h1>Entrar na Gestão</h1><p class="sub">' + c.sub + '</p></div>' + (cloudOn() && Cloud.needsSetup ? setupBox() : loginForm(app)) + setupHint() + '</div>';
-  return '<div class="app loginapp"><div class="hero">' + themeBtn('thfloat') + logoH() + '<p>Aprender. Adorar. Crescer com Jesus.</p></div>' +
-    '<div class="scr"><div><h1>Entrar</h1><p class="sub">' + c.sub + '</p></div>' + (state.lreg ? regForm() : loginForm(app)) + setupHint() + '</div></div>';
+  if (app === 'gestao') return '<div class="lgpage">' + lgHero() + '<div class="lgcard"><div><h1>Entrar na Gestão</h1><p class="sub">' + c.sub + '</p></div>' + (cloudOn() && Cloud.needsSetup ? setupBox() : loginForm(app)) + setupHint() + '</div></div>';
+  return '<div class="app loginapp lgpage">' + lgHero() + '<div class="lgcard"><div><h1>Entrar</h1><p class="sub">' + c.sub + '</p></div>' + (state.lreg ? regForm() : loginForm(app)) + setupHint() + '</div></div>';
 }
 
 /* ================= APP DOS PAIS ================= */
@@ -387,7 +391,7 @@ function renderParent(me) {
     tabbar = true; head = bandLogo();
     body = p.tab === 'crianca' ? tabCrianca(f, mine) : p.tab === 'agenda' ? tabAgenda() : p.tab === 'avisos' ? tabAvisos(mine) : tabHome(f, mine);
   }
-  const tb = tabbar ? '<nav class="tabbar" aria-label="Menu do app">' +
+  const tb = tabbar ? '<nav class="tabbar" style="--n:4" aria-label="Menu do app">' +
     [['home', 'Início', IC.home], ['crianca', 'Minha criança', IC.kid], ['agenda', 'Agenda', IC.cal], ['avisos', 'Avisos', IC.bell]].map(t =>
       '<button type="button" data-tab="' + t[0] + '"' + (p.tab === t[0] ? ' aria-current="page"' : '') + '>' + t[2] + t[1] + (t[0] === 'avisos' && unread ? '<span class="badge" aria-label="' + unread + ' não respondidos">' + unread + '</span>' : '') + '</button>').join('') + '</nav>' : '';
   const push = unseen.length ? '<div class="push" role="alert"><small><span>Verbo Crianças</span><span>agora</span></small><p>' + esc(unseen[unseen.length - 1].text) + '</p><div class="actions"><button type="button" class="btn primary" data-pushopen>Abrir</button><button type="button" class="btn" data-pushclose>Fechar</button></div></div>' : '';
@@ -466,8 +470,8 @@ const obSeen = u => { try { return localStorage.getItem(obKey(u)) === '1'; } cat
 function onboard(u, app) {
   if (!cloudOn() || !u) return '';
   const shell = (title, sub, body) => app === 'gestao'
-    ? '<div class="loginbox"><div class="gl-logo">' + logoH() + '</div><div><h1>' + title + '</h1><p class="sub">' + sub + '</p></div>' + body + '</div>'
-    : '<div class="app loginapp"><div class="hero">' + logoH() + '</div><div class="scr"><div><h1>' + title + '</h1><p class="sub">' + sub + '</p></div>' + body + '</div></div>';
+    ? '<div class="lgpage">' + lgHero() + '<div class="lgcard"><div><h1>' + title + '</h1><p class="sub">' + sub + '</p></div>' + body + '</div></div>'
+    : '<div class="app loginapp lgpage">' + lgHero() + '<div class="lgcard"><div><h1>' + title + '</h1><p class="sub">' + sub + '</p></div>' + body + '</div></div>';
   const err = state.lerr.ob ? '<div class="block" role="alert">' + esc(state.lerr.ob) + '</div>' : '';
   if (u.must) return shell('Crie a sua senha', 'Esta é a sua primeira entrada. Troque a senha provisória por uma só sua. Anote em um lugar seguro.',
     '<form class="form" id="obp" autocomplete="off"><label>Nova senha (mínimo 8 caracteres)<input type="password" id="ob-n" autocomplete="new-password"></label><label>Repita a nova senha<input type="password" id="ob-r" autocomplete="new-password"></label>' + err + '<button type="submit" class="btn primary wide">Salvar e continuar</button></form>');
@@ -858,7 +862,7 @@ document.addEventListener('click', e => {
   if ('pushon' in d) { Cloud.enablePush().then(r => { toast(r.ok ? 'Notificações ativadas neste aparelho.' : r.err); render(); }); return; }
   if ('regtia' in d) { state.lreg = true; state.lok = ''; state.lerr.reg = null; return render(); }
   if ('regback' in d) { state.lreg = false; return render(); }
-  if ('showpass' in d) { const b = $('#l-pass'); b.type = b.type === 'password' ? 'text' : 'password'; t.textContent = b.type === 'password' ? 'Mostrar' : 'Ocultar'; return; }
+  if ('showpass' in d) { const b = $('#l-pass'); b.type = b.type === 'password' ? 'text' : 'password'; const lk = $('.passrow .link'); if (lk) lk.textContent = b.type === 'password' ? 'Mostrar' : 'Ocultar'; return; }
   if ('forgot' in d) {
     if (cloudOn()) {
       const v = ($('#l-user') || {}).value || '';
