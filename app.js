@@ -126,6 +126,7 @@ const canManage = () => { const u = USERS.find(x => x.id === state.sess.gestao);
 const appRoles = app => app === 'gestao' ? STAFF_ROLES : ['pais', 'tia'].concat(STAFF_ROLES);
 
 // Devolve a pessoa conectada no app. Se a conta foi desativada enquanto a pessoa estava dentro, a sessão cai.
+const sessUserAny = () => sessUser('pais') || sessUser('tias') || sessUser('gestao');
 function sessUser(app) {
   const id = state.sess[app]; if (!id) return null;
   const u = USERS.find(x => x.id === id);
@@ -241,9 +242,9 @@ function regForm() {
 const GICON = '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.5-4.1 7-10.2 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
 function loginForm(app) {
   const c = LOGIN_COPY[app], err = state.lerr[app];
-  return (app === 'familia' && state.lok ? '<div class="okmsg" role="status">' + esc(state.lok) + '</div>' : '') + '<form class="form" id="lf-' + app + '" data-app="' + app + '" novalidate>' +
-    '<label><span class="lbl">' + IC.mail + c.label + '</span><input type="text" id="l-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="' + esc(state.lval[app]) + '"></label>' +
-    '<label><span class="lbl">' + IC.lock + 'Senha</span><span class="passrow"><span class="pw"><input type="password" id="l-pass" name="password" autocomplete="current-password"><button type="button" class="eyeb" data-showpass aria-label="Mostrar ou ocultar a senha">' + IC.eye + '</button></span><button type="button" class="link" data-showpass>Mostrar</button></span></label>' +
+  return (app === 'familia' && state.lok ? '<div class="okmsg" role="status">' + esc(state.lok) + '</div>' : '') + '<form class="form" id="lf-' + app + '" data-app="' + app + '" method="post" action="#" autocomplete="on" novalidate>' +
+    '<label><span class="lbl">' + IC.mail + c.label + '</span><input type="text" id="l-user" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" value="' + esc(state.lval[app]) + '"></label>' +
+    '<label><span class="lbl">' + IC.lock + 'Senha</span><span class="passrow"><span class="pw"><input type="password" id="l-pass" name="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" enterkeyhint="go"><button type="button" class="eyeb" data-showpass aria-label="Mostrar ou ocultar a senha">' + IC.eye + '</button></span><button type="button" class="link" data-showpass>Mostrar</button></span></label>' +
     (err ? '<div class="block" role="alert">' + esc(err) + '</div>' : '') +
     '<button type="submit" class="btn hl wide">' + IC.enter + 'Entrar</button>' +
     (cloudOn() ? '<div class="or"><span>ou</span></div><button type="button" class="btn wide gbtn" data-google="' + app + '">' + GICON + 'Entrar com Google</button>' : '') +
@@ -359,7 +360,7 @@ function cloudPerfil() {
   const st = Cloud.pushState();
   const push = st === 'granted' ? '<p class="meta"><span class="chip ok">Ativadas neste aparelho</span></p>' : st === 'denied' ? '<p class="meta">As notificações estão bloqueadas neste aparelho. Libere nas configurações do navegador.</p>' : st === 'unsupported' ? '<p class="meta">Este navegador não mostra notificações. No iPhone, adicione o site à tela inicial e abra por lá.</p>' : '<button type="button" class="btn primary" data-pushon>Ativar avisos neste aparelho</button>';
   return '<p class="sec">Avisos neste aparelho</p><div class="card"><p class="meta">' + (Cloud.pushClosed() ? 'Ative para receber os avisos da equipe como notificação do aparelho, mesmo com o app fechado ou o celular bloqueado.' : 'Ative para os avisos da equipe aparecerem como notificação do aparelho. Eles chegam enquanto o app estiver aberto, mesmo em segundo plano.') + '</p>' + push + '</div>' +
-    '<p class="sec">Trocar senha</p><form class="card form" id="pw" novalidate><label>Senha atual<input type="password" id="pw-o" autocomplete="current-password"></label><label>Nova senha (mínimo 8 caracteres)<input type="password" id="pw-n" autocomplete="new-password"></label><button type="submit" class="btn">Trocar senha</button></form>';
+    '<p class="sec">Trocar senha</p><form class="card form" id="pw" novalidate>' + '<input type="text" class="sr" name="username" autocomplete="username" value="' + esc((sessUserAny() || {}).login || '') + '" tabindex="-1" aria-hidden="true">' + '<label>Senha atual<input type="password" id="pw-o" autocomplete="current-password"></label><label>Nova senha (mínimo 8 caracteres)<input type="password" id="pw-n" autocomplete="new-password"></label><button type="submit" class="btn">Trocar senha</button></form>';
 }
 
 function screenPerfil(f) {
@@ -474,7 +475,7 @@ function onboard(u, app) {
     : '<div class="app loginapp lgpage">' + lgHero() + '<div class="lgcard"><div><h1>' + title + '</h1><p class="sub">' + sub + '</p></div>' + body + '</div></div>';
   const err = state.lerr.ob ? '<div class="block" role="alert">' + esc(state.lerr.ob) + '</div>' : '';
   if (u.must) return shell('Crie a sua senha', 'Esta é a sua primeira entrada. Troque a senha provisória por uma só sua. Anote em um lugar seguro.',
-    '<form class="form" id="obp" autocomplete="off"><label>Nova senha (mínimo 8 caracteres)<input type="password" id="ob-n" autocomplete="new-password"></label><label>Repita a nova senha<input type="password" id="ob-r" autocomplete="new-password"></label>' + err + '<button type="submit" class="btn primary wide">Salvar e continuar</button></form>');
+    '<form class="form" id="obp" method="post" action="#">' + '<input type="text" class="sr" name="username" autocomplete="username" value="' + esc((sessUserAny() || {}).login || '') + '" tabindex="-1" aria-hidden="true">' + '<label>Nova senha (mínimo 8 caracteres)<input type="password" id="ob-n" autocomplete="new-password"></label><label>Repita a nova senha<input type="password" id="ob-r" autocomplete="new-password"></label>' + err + '<button type="submit" class="btn primary wide">Salvar e continuar</button></form>');
   if (!u.consent) {
     const photos = (u.fam || u.role === 'pais') ? '<label class="check"><input type="checkbox" id="ob-f"' + (state.prefs.fotos ? ' checked' : '') + '><span>Autorizo o uso de fotos e vídeos das crianças da minha família em materiais da igreja. (Opcional)</span></label>' : '';
     return shell('Seus dados, com cuidado', 'Antes de começar, leia e confirme.',
@@ -807,7 +808,7 @@ function renderSheet() {
   }
   if (s.type === 'mypw') {
     return '<div class="overlay" data-close><div class="sheet" role="dialog" aria-modal="true" aria-label="Alterar minha senha" data-sheet><h2>Alterar minha senha</h2>' +
-      '<form class="form" id="mp" autocomplete="off"><label>Senha atual<input type="password" id="mp-o" autocomplete="current-password"></label><label>Nova senha (mínimo 8 caracteres)<input type="password" id="mp-n" autocomplete="new-password"></label>' +
+      '<form class="form" id="mp" method="post" action="#">' + '<input type="text" class="sr" name="username" autocomplete="username" value="' + esc((sessUserAny() || {}).login || '') + '" tabindex="-1" aria-hidden="true">' + '<label>Senha atual<input type="password" id="mp-o" autocomplete="current-password"></label><label>Nova senha (mínimo 8 caracteres)<input type="password" id="mp-n" autocomplete="new-password"></label>' +
       (s.err ? '<div class="block" role="alert">' + esc(s.err) + '</div>' : '') + '<div class="actions"><button type="submit" class="btn primary">Salvar senha</button><button type="button" class="btn" data-cancel>Cancelar</button></div></form></div></div>';
   }
   const k = kid(s.kid), f = fam(k.fam);
@@ -841,9 +842,13 @@ function labelTables() {
   });
 }
 const skelHtml = () => '<div class="app skel" role="status" aria-busy="true" aria-label="Carregando"><div class="skbar"><span class="sk sk-logo"></span></div><div class="skbody"><span class="sk sk-line w50"></span><span class="sk sk-card"></span><span class="sk sk-card"></span><span class="sk sk-card short"></span></div></div>';
+let loginErrFresh = false;
 function render() {
   if (cloudOn() && Cloud.booting) { $('#app').innerHTML = skelHtml(); return; }
+  const lu = $('#l-user'), lp = $('#l-pass'), keep = lu && lp ? { u: lu.value, p: lp.value, f: document.activeElement && document.activeElement.id, t: lp.type } : null;
   $('#app').innerHTML = MODE === 'gestao' ? renderGestao() : MODE === 'visitante' ? renderVisitor() : renderFamilia();
+  if (keep) { const nu = $('#l-user'), np = $('#l-pass'); if (nu && np && !loginErrFresh) { if (keep.u) nu.value = keep.u; if (keep.p) np.value = keep.p; if (keep.t === 'text') { np.type = 'text'; const lk = $('.passrow .link'); if (lk) lk.textContent = 'Ocultar'; } if (keep.f === 'l-user' || keep.f === 'l-pass') { const fe = $('#' + keep.f); if (fe) fe.focus({ preventScroll: true }); } } }
+  loginErrFresh = false;
   labelTables();
   $('#layer').innerHTML = renderSheet();
   if (cloudOn()) Cloud.sync();
@@ -1062,18 +1067,21 @@ document.addEventListener('click', e => {
   }
   if (d.reply) { const a = state.alerts.find(x => x.id === d.reply); if (!a) return; a.reply = true; a.seen = true; if (cloudOn()) { const rk = kid(a.kid); Cloud.pushStaff('A família de ' + rk.name.split(' ')[0] + ' está indo buscar.'); } render(); toast('A equipe foi avisada de que você está indo.'); return; }
 });
+let loginBusy = false;
 document.addEventListener('submit', e => {
   const id = e.target.id;
   if (id === 'vf') { e.preventDefault(); return submitVisitor(); }
   if (id.startsWith('lf-')) {
     e.preventDefault();
-    const app = e.target.dataset.app, user = $('#l-user').value.trim(), pass = $('#l-pass').value;
+    const app = e.target.dataset.app, user = $('#l-user').value.replace(/[\u200B-\u200D\uFEFF\u00A0]/g, ' ').trim(), pass = $('#l-pass').value;
     state.lval[app] = user;
     if (cloudOn()) {
+      if (loginBusy) return;
       if (!user || !pass) { state.lerr[app] = LOGIN_COPY[app].empty; render(); return; }
-      const btn = e.target.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.classList.add('busy'); btn.textContent = 'Entrando…'; }
-      Cloud.login(app, user, pass).then(r => {
-        if (r.err) { state.lerr[app] = r.err; render(); const pf = $('#l-pass'); if (pf) pf.focus(); return; }
+      const btn = e.target.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.classList.add('busy'); btn.innerHTML = '<span class="spin"></span>Entrando…'; }
+      loginBusy = true;
+      Cloud.login(app, user, pass).then(r => { loginBusy = false; return r; }, e => { loginBusy = false; return { err: 'Não foi possível entrar agora. Tente de novo.' }; }).then(r => {
+        if (r.err) { state.lerr[app] = r.err; loginErrFresh = true; render(); const pf = $('#l-pass'); if (pf) pf.focus(); return; }
         state.lerr[app] = null; state.lval[app] = '';
         log(r.user.name, 'Entrou no app (' + ROLES[r.user.role] + ').'); render(); toast('Bem-vindo, ' + first(r.user.name) + '!');
       });
@@ -1372,4 +1380,13 @@ render();
     } catch (e) { /* sem histórico */ }
   };
   new MutationObserver(() => { clearTimeout(sync.t); sync.t = setTimeout(sync, 60); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+})();
+
+/* teclado: o campo selecionado fica visível e o botão Entrar continua acessível */
+(function () {
+  const vv = window.visualViewport;
+  const setKb = () => { const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0; document.documentElement.style.setProperty('--kb', kb + 'px'); document.documentElement.classList.toggle('kbopen', kb > 80); };
+  if (vv) { vv.addEventListener('resize', setKb); vv.addEventListener('scroll', setKb); }
+  document.addEventListener('focusin', e => { const t = e.target; if (!/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || !t.closest('.lgcard')) return; setTimeout(() => { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (x) { /* navegador antigo */ } }, 320); });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) { setKb(); window.scrollTo({ top: 0 }); } }, 120));
 })();

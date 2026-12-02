@@ -657,3 +657,31 @@ input, select, textarea { border-radius: 14px; }
 :root[data-theme="dark"] { --bg: #08183a; --line: #1d3668; }
 :root[data-theme="dark"] .app, :root[data-theme="dark"] body.mobile { background: var(--bg); }
 :root[data-theme="dark"] .card, :root[data-theme="dark"] .kc { background: #0f2552; }
+
+/* ===== login: proporções menores, fiel à referência ===== */
+.sr { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+.spin { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid rgba(18, 59, 112, .3); border-top-color: #123b70; animation: lgspin .7s linear infinite; margin-right: 8px; }
+@keyframes lgspin { to { transform: rotate(360deg); } }
+.lgpage { padding-bottom: calc(var(--kb, 0px) + env(safe-area-inset-bottom, 0px)); }
+.lghero { min-height: 196px; padding-top: calc(18px + env(safe-area-inset-top, 0px)); }
+.lghero::before { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: no-repeat -40px -30px / 230px 170px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 230 170'%3E%3Cpath d='M0 0h230C190 40 170 90 100 110S20 150 0 170z' fill='%231b5bd6' fill-opacity='.45'/%3E%3C/svg%3E"),
+  no-repeat right 14px top 26px / 34px 34px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cg stroke='%23ffc928' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M20 4l5 9'/%3E%3Cpath d='M28 14l5 2'/%3E%3Cpath d='M14 8l1 7'/%3E%3C/g%3E%3C/svg%3E"); }
+.lghero::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 54px; z-index: 2; pointer-events: none;
+  background: no-repeat bottom / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'%3E%3Cpath d='M0 38C70 8 150 52 250 28S370 2 400 16V60H0z' fill='%231b5bd6' fill-opacity='.55'/%3E%3Cpath d='M0 50C110 24 220 58 400 30V60H0z' fill='%230b2e66' fill-opacity='.9'/%3E%3C/svg%3E"); }
+.lgbrand { padding-top: 10px; gap: 6px; } .lgbrand .logo { font-size: 29px; } .lgbrand .logo .cr { width: 38px; height: 19px; } .lgbrand p { font-size: 11px; } .swoosh { width: 100px; height: 4px; }
+.lgart { width: 58%; max-width: 270px; }
+.lgcard { margin: -30px 14px 14px; padding: 16px 16px 14px; gap: 12px; border-radius: 28px 28px 24px 24px; }
+.lgcard h1 { font-size: 26px; } .lgcard .sub, .lgcard .meta, .lgcard .hint { font-size: 13.5px; }
+.lgcard .form { gap: 10px; } .lgcard .form label { font-size: 14px; gap: 5px; } .lgcard .lbl svg { width: 18px; height: 18px; }
+.lgcard input, .lgcard select { min-height: 46px; font-size: 16px; }
+.lgcard .btn.hl, .lgcard .gbtn { min-height: 48px; font-size: 16px; } .lgcard .btn svg, .lgcard .gbtn svg { width: 20px; height: 20px; }
+.lgcard .block, .lgcard .okmsg { padding: 8px 12px; font-size: 13.5px; border-radius: 12px; }
+.lgcard .or { font-size: 13px; }
+.lgcard .link { font-size: 14px; }
+.lgpage::before { content: ""; position: absolute; right: 18px; bottom: 14px; width: 40px; height: 30px; pointer-events: none; opacity: .95; background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 30'%3E%3Cg stroke='%23ffc928' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M6 24l8-12'/%3E%3Cpath d='M22 28l6-16'/%3E%3C/g%3E%3C/svg%3E"); }
+.lgpage::after { left: -20px; bottom: -18px; width: 110px; height: 80px; opacity: .22; }
+html.kbopen .lgpage::before, html.kbopen .lgpage::after { display: none; }
+@media (max-height: 700px) { .lghero { min-height: 168px; } .lgart { width: 52%; } .lgbrand .logo { font-size: 26px; } }
+html:has(.lgpage), body:has(.lgpage), body.mobile:has(.lgpage) { background: var(--night) !important; }
+.lgpage, .app.lgpage { background: radial-gradient(120% 60% at 85% 0%, #1b5bd6 0%, rgba(27, 91, 214, 0) 60%), radial-gradient(80% 40% at 0% 100%, #1b5bd6 0%, rgba(27, 91, 214, 0) 70%), linear-gradient(180deg, #0b2e66, #071f45 60%); }

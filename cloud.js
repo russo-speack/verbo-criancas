@@ -61,9 +61,10 @@
   }
 
   function loadScripts(list) {
-    return list.reduce((p, src) => p.then(() => new Promise((ok, no) => {
-      const s = document.createElement('script'); s.src = SDK + src; s.onload = ok; s.onerror = () => no(new Error('Não foi possível carregar o Firebase. Confira a internet.')); document.head.appendChild(s);
-    })), Promise.resolve());
+    // baixa os arquivos ao mesmo tempo (async = false mantém a ordem de execução)
+    return Promise.all(list.map(src => new Promise((ok, no) => {
+      const s = document.createElement('script'); s.src = SDK + src; s.async = false; s.onload = ok; s.onerror = () => no(new Error('Não foi possível carregar o Firebase. Confira a internet.')); document.head.appendChild(s);
+    })));
   }
 
   /* ---------- tela: só redesenha quando a pessoa não está digitando ---------- */
@@ -262,8 +263,9 @@
     await readyPromise;
     const copy = LOGIN_COPY[app];
     const emails = [];
+    // o mapa do login diz o e-mail exato: uma única tentativa (antes eram até 6 em fila, lentas e sujeitas a bloqueio por excesso de tentativas)
     try { const m = await (await loginDoc(id)).get(); if (m.exists && m.data().email) emails.push(String(m.data().email)); } catch (e) { /* sem mapa: tenta os formatos antigos */ }
-    if (id.includes('@')) emails.push(id.toLowerCase()); else if (digits(id).length >= 8) [0, 1, 2, 3, 4].forEach(v => emails.push(phoneEmail(id, v)));
+    if (!emails.length) { if (id.includes('@')) emails.push(id.toLowerCase()); else if (digits(id).length >= 8) [0, 1, 2, 3, 4].forEach(v => emails.push(phoneEmail(id, v))); }
     if (!emails.length) return { err: copy.wrong };
     loggingIn = true;
     try {
