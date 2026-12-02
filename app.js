@@ -496,8 +496,12 @@ function onboard(u, app) {
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; try { render(); } catch (x) { /* ainda carregando */ } });
 window.addEventListener('appinstalled', () => { deferredInstall = null; try { render(); } catch (x) { /* ainda carregando */ } });
 
+let goingTo = false;
+const goTo = url => { if (goingTo) return; goingTo = true; try { location.replace(url); } catch (x) { location.href = url; } };
 function renderFamilia() {
   const pu = sessUser('pais'), tu = pu ? null : sessUser('tias');
+  // uma só tela de login: quem é da gestão (sem sala própria) segue direto para o painel
+  if (cloudOn() && !pu && !tu && sessUser('gestao')) { goTo('gestao.html'); return skelHtml(); }
   const ob = onboard(pu || tu, 'familia'); if (ob) return ob;
   if (pu) return withSwitch(renderParent(pu), null);
   if (tu) return withSwitch(tu.fam && state.mode === 'familia' ? renderParent(tu) : renderTia(tu), tu);
@@ -717,6 +721,7 @@ function gAcessos() {
 
 function renderGestao() {
   const u = sessUser('gestao');
+  if (!u && cloudOn() && !Cloud.needsSetup) { if (Cloud.booting) return skelHtml(); goTo('index.html'); return skelHtml(); }
   if (!u) return appLogin('gestao');
   const ob = onboard(u, 'gestao'); if (ob) return ob;
   const allowed = PERMS[u.role];
@@ -1078,7 +1083,7 @@ document.addEventListener('submit', e => {
     if (cloudOn()) {
       if (loginBusy) return;
       if (!user || !pass) { state.lerr[app] = LOGIN_COPY[app].empty; render(); return; }
-      const btn = e.target.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.classList.add('busy'); btn.innerHTML = '<span class="spin"></span>Entrando…'; }
+      const btn = e.target.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.classList.add('busy'); btn.textContent = 'Entrando…'; }
       loginBusy = true;
       Cloud.login(app, user, pass).then(r => { loginBusy = false; return r; }, e => { loginBusy = false; return { err: 'Não foi possível entrar agora. Tente de novo.' }; }).then(r => {
         if (r.err) { state.lerr[app] = r.err; loginErrFresh = true; render(); const pf = $('#l-pass'); if (pf) pf.focus(); return; }
