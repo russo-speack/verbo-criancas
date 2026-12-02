@@ -685,3 +685,11 @@ html.kbopen .lgpage::before, html.kbopen .lgpage::after { display: none; }
 @media (max-height: 700px) { .lghero { min-height: 168px; } .lgart { width: 52%; } .lgbrand .logo { font-size: 26px; } }
 html:has(.lgpage), body:has(.lgpage), body.mobile:has(.lgpage) { background: var(--night) !important; }
 .lgpage, .app.lgpage { background: radial-gradient(120% 60% at 85% 0%, #1b5bd6 0%, rgba(27, 91, 214, 0) 60%), radial-gradient(80% 40% at 0% 100%, #1b5bd6 0%, rgba(27, 91, 214, 0) 70%), linear-gradient(180deg, #0b2e66, #071f45 60%); }
+
+/* barra do topo: mais alta e confortável */
+.appbar { min-height: 84px; padding: var(--s4) var(--s4) var(--s4); padding-top: calc(var(--s4) + env(safe-area-inset-top, 0px)); border-radius: 0 0 30px 30px; }
+.appbar .logo { font-size: 23px; gap: 4px; } .appbar .logo .cr { width: 1.15em; height: .58em; }
+.appbar .role strong { font-size: 16px; } .appbar .role small { font-size: 12.5px; }
+.appbar .iconbtn, .appbar .thbtn { width: 44px; height: 44px; }
+.appbar .btn.sm, .appbar .btn { min-height: 44px; }
+.appbar .role { text-align: right; } .appbar .role small, .appbar .role strong { white-space: nowrap; display: block; }
