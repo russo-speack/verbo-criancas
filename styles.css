@@ -693,3 +693,12 @@ html:has(.lgpage), body:has(.lgpage), body.mobile:has(.lgpage) { background: var
 .appbar .iconbtn, .appbar .thbtn { width: 44px; height: 44px; }
 .appbar .btn.sm, .appbar .btn { min-height: 44px; }
 .appbar .role { text-align: right; } .appbar .role small, .appbar .role strong { white-space: nowrap; display: block; }
+
+/* app: sem zoom e sem seleção de texto (só nos campos de digitação) */
+html, body, button, a, label, summary, select { touch-action: pan-x pan-y; }
+input, textarea { touch-action: manipulation; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+img, svg { -webkit-user-drag: none; user-drag: none; }
+@media (max-width: 599.98px) { input, select, textarea { font-size: 16px; } }
