@@ -553,3 +553,23 @@ body { overscroll-behavior-y: none; }
 /* formulários dentro de cartões não viram "balão dentro de balão" */
 .panel .form, .card .form, .rc .form { background: transparent; border: 0; padding: 0; box-shadow: none; }
 .btn.danger { border-color: var(--coral-ink); color: var(--coral-ink); background: transparent; }
+
+/* aniversários e cuidado */
+.care2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+.tile { display: flex; align-items: center; gap: var(--s3); text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s3) var(--s4); color: var(--fg); min-height: 70px; }
+.tile .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--yellow-soft); color: var(--yellow-ink); display: grid; place-items: center; flex: 0 0 auto; }
+.tile .ic svg { width: 22px; height: 22px; } .tile b { display: block; font-family: var(--font-display); font-size: 22px; color: var(--ink); line-height: 1.1; } .tile small { color: var(--muted); font-size: 12.5px; line-height: 1.2; display: block; }
+.bdbanner { display: grid; gap: 2px; background: var(--yellow-soft); color: var(--yellow-ink); border-radius: var(--r-card); padding: var(--s3) var(--s4); } .bdbanner strong { font-family: var(--font-display); }
+.bdc { display: grid; gap: var(--s3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s3) var(--s4); }
+.bdc.today, .kc.bd { border-color: var(--yellow); box-shadow: 0 0 0 2px rgba(255, 200, 43, .35); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bdhero { position: relative; overflow: hidden; display: grid; gap: 4px; text-align: left; width: 100%; border: 0; color: #5a3b00; background: linear-gradient(135deg, #ffd96a, #ffb347); border-radius: var(--r-card); padding: var(--s4); animation: bdpulse 2.4s ease-in-out infinite; }
+.bdhero strong { font-family: var(--font-display); font-size: 20px; } .bdhero .confetti { font-size: 22px; letter-spacing: 6px; animation: bdfloat 2.4s ease-in-out infinite; }
+.bdsoon { display: flex; gap: var(--s2); align-items: center; background: var(--blue-soft); color: var(--ink); border-radius: var(--r-card); padding: var(--s3) var(--s4); }
+.bdcard { position: relative; overflow: hidden; display: grid; gap: var(--s3); justify-items: center; text-align: center; background: linear-gradient(180deg, #fff4cc, #ffe39a); color: #4a3200; border-radius: var(--r-card); padding: var(--s6) var(--s4) var(--s5); }
+.bdcard h2 { color: #123b70; font-size: 30px; } .bdcard .big { font-size: 20px; } .bdcard blockquote { margin: 0; font-style: italic; color: #6b4a00; font-size: 15px; }
+.balloons { display: flex; gap: 10px; font-size: 38px; } .balloons i { font-style: normal; animation: bdfloat 2.2s ease-in-out infinite; } .balloons i:nth-child(2) { animation-delay: .3s; } .balloons i:nth-child(3) { animation-delay: .6s; } .balloons i:nth-child(4) { animation-delay: .9s; } .balloons i:nth-child(5) { animation-delay: 1.2s; }
+@keyframes bdfloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes bdpulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.015); } }
+@media (prefers-reduced-motion: reduce) { .bdhero, .bdhero .confetti, .balloons i { animation: none; } }
+:root[data-theme="dark"] .bdcard { background: linear-gradient(180deg, #4a3a10, #3a2d0c); color: #ffe9a8; } :root[data-theme="dark"] .bdcard h2 { color: #ffd96a; } :root[data-theme="dark"] .bdcard blockquote { color: #ffd98a; }

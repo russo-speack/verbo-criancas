@@ -8,11 +8,11 @@ const TIAS = [];
 /* Acessos. Cada app tem o seu login, e a gestão tem perfis com permissões diferentes. */
 const ROLES = { pais: 'Responsável', tia: 'Equipe de sala', recepcao: 'Recepção', coord: 'Coordenação', admin: 'Administrador' };
 const STAFF_ROLES = ['recepcao', 'coord', 'admin'];
-const SECTIONS = [['painel', 'Painel'], ['familias', 'Famílias'], ['equipe', 'Equipe'], ['agenda', 'Agenda'], ['relatorios', 'Relatórios'], ['acessos', 'Acessos'], ['registro', 'Registro']];
+const SECTIONS = [['painel', 'Painel'], ['familias', 'Famílias'], ['equipe', 'Equipe'], ['agenda', 'Agenda'], ['aniversarios', 'Aniversários'], ['relatorios', 'Relatórios'], ['acessos', 'Acessos'], ['registro', 'Registro']];
 const PERMS = {
-  recepcao: ['painel', 'familias'],
-  coord: ['painel', 'familias', 'equipe', 'agenda', 'relatorios'],
-  admin: ['painel', 'familias', 'equipe', 'agenda', 'relatorios', 'acessos', 'registro']
+  recepcao: ['painel', 'familias', 'aniversarios'],
+  coord: ['painel', 'familias', 'equipe', 'agenda', 'aniversarios', 'relatorios'],
+  admin: ['painel', 'familias', 'equipe', 'agenda', 'aniversarios', 'relatorios', 'acessos', 'registro']
 };
 const USERS = [];
 const MODE = (document.body && document.body.dataset.app) || 'familia';
@@ -53,7 +53,7 @@ const newT = () => ({ tab: 'sala', screen: null, room: null, kid: null, q: '' })
 const state = {
   mode: 'equipe', hist: [], invites: [], fedit: null, ff: 'todas', aq: '', svc: 'Culto infantil', opens: '', eedit: null, kedit: null, lreg: false, lok: '',
   fam: 'souza', sheet: null, visit: null, vn: 0, open: true, p: newP(), t: newT(), tia: 't2',
-  g: 'painel', gq: '', gform: false, eform: false, alerts: [], audit: [],
+  g: 'painel', bf: 'hoje', gq: '', gform: false, eform: false, alerts: [], audit: [],
   sess: { pais: null, tias: null, gestao: null }, lerr: { familia: null, gestao: null, reg: null }, lval: { familia: '', gestao: '' },
   notice: null, aform: false, af: 'todos',
   prefs: { fotos: false }
@@ -87,6 +87,32 @@ const avatar = (k, sz) => {
 const visitsOf = k => Array.isArray(k.visits) ? k.visits : [];
 const guards = f => Array.isArray(f.guardians) ? f.guardians : [];
 const roomForAge = a => a <= 2 ? 'bercario' : a <= 4 ? 'maternal' : a <= 7 ? 'juniores' : 'kids';
+/* nascimento, idade e aniversários */
+const validBirth = b => { if (!/^\d{4}-\d{2}-\d{2}$/.test(b || '')) return false; const d = new Date(b + 'T12:00:00'); if (isNaN(d)) return false; const t = new Date(); return d <= t && t.getFullYear() - d.getFullYear() <= 17; };
+const todayMid = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+function yearsOfBirth(b) { const [y, m, d] = b.split('-').map(Number), t = todayMid(); let n = t.getFullYear() - y; if (t.getMonth() + 1 < m || (t.getMonth() + 1 === m && t.getDate() < d)) n--; return Math.max(0, n); }
+function monthsOfBirth(b) { const [y, m, d] = b.split('-').map(Number), t = todayMid(); let n = (t.getFullYear() - y) * 12 + (t.getMonth() + 1 - m); if (t.getDate() < d) n--; return Math.max(0, n); }
+const ageOf = k => { if (k && k.birth && validBirth(k.birth)) { const y = yearsOfBirth(k.birth); if (y < 1) { const m = monthsOfBirth(k.birth); return m < 1 ? 'recém-nascido' : m === 1 ? '1 mês' : m + ' meses'; } return y === 1 ? '1 ano' : y + ' anos'; } return (k && k.age) || ''; };
+const ageNum = k => k.birth && validBirth(k.birth) ? Math.min(11, yearsOfBirth(k.birth)) : (/menos/i.test(String(k.age || '')) ? 0 : Math.min(11, +((String(k.age || '').match(/\d+/) || [0])[0])));
+function bdInfo(k) {
+  if (!k || !k.birth || !validBirth(k.birth)) return null;
+  const [y, m, d] = k.birth.split('-').map(Number), t = todayMid(); let n = new Date(t.getFullYear(), m - 1, d); if (n < t) n = new Date(t.getFullYear() + 1, m - 1, d);
+  return { days: Math.round((n - t) / 864e5), turning: n.getFullYear() - y, date: n, label: String(d).padStart(2, '0') + '/' + String(m).padStart(2, '0'), week: n.toLocaleDateString('pt-BR', { weekday: 'long' }) };
+}
+const turnLabel = n => n <= 0 ? 'chegou ao mundo' : n === 1 ? 'faz 1 aninho' : 'faz ' + n + ' aninhos';
+const birthToday = k => { const b = bdInfo(k); return !!b && b.days === 0; };
+const firstName = k => String(k.name || '').split(' ')[0];
+const waNum = ph => { const p = digits(ph || ''); return p.length >= 10 && p.length <= 11 ? '55' + p : p; };
+const waLink = (ph, text) => 'https://wa.me/' + waNum(ph) + '?text=' + encodeURIComponent(text);
+const birthMsg = (k, f) => 'Olá, família ' + (f ? f.name : '') + '! 🎉 O Ministério Infantil quer parabenizar o(a) ' + firstName(k) + ' pelo aniversário' + (bdInfo(k) ? ' (' + bdInfo(k).label + ')' : '') + '. Que Deus abençoe muito essa nova fase! Um abraço, Verbo Crianças.';
+const missMsg = (k, f) => 'Olá, família ' + (f ? f.name : '') + '! Sentimos a falta do(a) ' + firstName(k) + ' aqui no Ministério Infantil. Está tudo bem? Será uma alegria ver vocês no próximo culto. Um abraço, Verbo Crianças.';
+function lastVisit(k) {
+  const v = visitsOf(k); if (!v.length) return null; const m = String(v[v.length - 1].d || '').match(/^(\d{2})\/(\d{2})/); if (!m) return null;
+  const t = todayMid(); let d = new Date(t.getFullYear(), +m[2] - 1, +m[1]); if (d > t) d = new Date(t.getFullYear() - 1, +m[2] - 1, +m[1]);
+  return { date: d, days: Math.round((t - d) / 864e5), label: m[1] + '/' + m[2] };
+}
+const absentKids = () => KIDS.filter(k => !k.visitor && k.status === 'out').map(k => ({ k, lv: lastVisit(k) })).filter(x => x.lv && x.lv.days >= 21).sort((a, b) => b.lv.days - a.lv.days);
+const BVERSES = ['“Eu te louvo porque me fiz de modo assombrosamente maravilhoso.” (Salmo 139:14)', '“Deixem vir a mim as crianças.” (Marcos 10:14)', '“O Senhor te abençoe e te guarde.” (Números 6:24)', '“Os filhos são herança do Senhor.” (Salmo 127:3)'];
 const ageLabel = a => a < 1 ? 'menos de 1 ano' : a === 1 ? '1 ano' : a + ' anos';
 const mins = t => { const x = t.split(':').map(Number); return x[0] * 60 + x[1]; };
 const dur = (a, b) => { const d = Math.max(0, mins(b) - mins(a)); const h = Math.floor(d / 60); return (h ? h + 'h ' : '') + (d % 60) + 'min'; };
@@ -155,6 +181,7 @@ const visitorUrl = () => { try { return new URL('visitante.html', location.href)
 const ico = d => '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
 const IC = {
   back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  cake: ico('<path d="M4 20h16v-7a3 3 0 00-3-3H7a3 3 0 00-3 3z"/><path d="M4 15c2 1.5 4 1.5 6 0s4-1.5 6 0 2.5 1 4 0"/><path d="M12 10V7"/><path d="M12 4c-1 1 0 2 0 2s1-1 0-2z"/>'),
   home: ico('<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>'),
   kid: ico('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>'),
   cal: ico('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
@@ -238,7 +265,7 @@ function appLogin(app) {
 const statusKid = k => k.status === 'in' ? '<span class="chip ok">Em sala desde ' + esc(k.time) + '</span>' : k.status === 'left' ? '<span class="chip left">Saiu às ' + esc(k.out) + '</span>' : '<span class="chip sun">Aguardando check-in</span>';
 const algBox = k => k.note ? '<div class="alg">' + IC.warn + '<span><b>Alergia ou cuidado:</b> ' + esc(k.note) + '</span></div>' : '';
 function kidCard(k) {
-  return '<article class="kc ' + esc(k.status) + '"><div class="kh">' + avatar(k, 'lg') + '<div class="kb"><strong>' + esc(k.name) + '</strong><span class="meta">' + esc(k.age) + ' · ' + esc(room(k.room).name) + '</span><span>' + statusKid(k) + '</span></div></div>' + algBox(k) +
+  return '<article class="kc ' + esc(k.status) + '"><div class="kh">' + avatar(k, 'lg') + '<div class="kb"><strong>' + esc(k.name) + '</strong><span class="meta">' + esc(ageOf(k)) + ' · ' + esc(room(k.room).name) + '</span><span>' + statusKid(k) + '</span></div></div>' + algBox(k) +
     '<button type="button" class="btn sm" data-detail="' + esc(k.id) + '">Detalhes e QR Code de retirada</button></article>';
 }
 function checkinCard(mine) {
@@ -259,12 +286,24 @@ function historyBlock(mine) {
 }
 
 const noKids = '<section class="card"><p class="sec">Seus filhos</p><p class="hint">Ainda não há crianças cadastradas nesta família. Fale com a coordenação infantil.</p></section>';
+function birthCards(mine) {
+  return mine.map(k => {
+    const b = bdInfo(k); if (!b) return '';
+    if (b.days === 0) return '<button type="button" class="bdhero" data-bday="' + esc(k.id) + '"><span class="confetti" aria-hidden="true">🎈 🎉 🎂 🎊 🎈</span><strong>Hoje é aniversário de ' + esc(firstName(k)) + '!</strong><span>' + turnLabel(b.turning).replace('faz', 'Completa') + '. Toque para abrir o cartão.</span></button>';
+    if (b.days <= 7) return '<section class="bdsoon">🎈 <span>O aniversário de <b>' + esc(firstName(k)) + '</b> é ' + (b.days === 1 ? 'amanhã' : 'em ' + b.days + ' dias') + ' (' + esc(b.label) + '). Já estamos animados!</span></section>';
+    return '';
+  }).join('');
+}
+function screenBirthday(k) {
+  const b = bdInfo(k) || { turning: '' };
+  return '<section class="bdcard"><div class="balloons" aria-hidden="true"><i>🎈</i><i>🎈</i><i>🎈</i><i>🎈</i><i>🎈</i></div>' + avatar(k, 'xl') + '<h2>Parabéns, ' + esc(firstName(k)) + '!</h2><p class="big">' + (b.turning ? 'Hoje você completa <b>' + b.turning + (b.turning === 1 ? ' aninho' : ' anos') + '</b>! 🎉' : '') + '</p><p>Jesus te ama muito, e todos aqui do Ministério Infantil também. Que seu dia seja cheio de alegria!</p><blockquote>' + BVERSES[(k.name.length + (b.turning || 0)) % BVERSES.length] + '</blockquote><button type="button" class="btn primary" data-bback>Voltar</button></section>';
+}
 function tabHome(f, mine) {
   const ids = mine.map(k => k.id), ev = upcoming()[0], me = sessUser('pais') || sessUser('tias');
   const last = liveAlerts().filter(a => ids.includes(a.kid)).slice(-1)[0];
   const total = mine.reduce((n, k) => n + visitsOf(k).length, 0);
   return '<section class="hello"><small>' + esc(todayLong()) + '</small><h2>Olá, ' + esc(first(me ? me.name : f.name)) + '!</h2><p>Família ' + esc(f.name) + ' · que bom ter vocês aqui.</p></section>' +
-    checkinCard(mine) +
+    birthCards(mine) + checkinCard(mine) +
     (mine.length ? '<p class="sec">Seus filhos</p>' + mine.map(kidCard).join('') : noKids) +
     '<section class="card"><p class="sec">Próximo culto</p>' + (ev ? '<div class="ev"><div class="date"><b>' + esc(ev.day) + '</b><small>' + esc(ev.mon) + '</small></div><div><strong>' + esc(ev.n) + '</strong><span class="meta">' + esc(ev.w) + ' · ' + esc(ev.t) + '</span><span class="meta">' + esc(ev.note) + '</span></div></div>' : '<strong>Em breve</strong><span class="meta">A coordenação ainda não publicou o próximo encontro.</span>') + '</section>' +
     '<section class="card"><p class="sec">Avisos e notificações</p>' + (last ? '<span class="time">' + esc(last.time) + ' · ' + esc(kid(last.kid).name) + '</span><span>' + esc(last.text) + '</span><button type="button" class="btn sm" data-tab="avisos">Ver avisos</button>' : '<span class="hint">Nenhum aviso por enquanto. Se a equipe precisar de você, chega aqui e no celular.</span>') + '</section>' +
@@ -303,7 +342,7 @@ function screenDetail(k, staff) {
   const pn = digits(phone), wa = pn.length && pn.length <= 11 ? '55' + pn : pn;
   const head = '<div class="kh" style="justify-content:center;flex-direction:column;text-align:center">' + avatar(k, 'xl') + (!staff ? '<label class="btn sm photo">' + IC.cam + 'Trocar foto<input type="file" accept="image/*" data-photo="' + esc(k.id) + '" class="vh"></label>' : '') + '<span>' + statusKid(k) + '</span></div>' + algBox(k) + (k.moved ? '<p class="meta" style="text-align:center">Criança transferida de sala por: ' + esc(k.moved) + '</p>' : '');
   return head + (k.by ? '<p class="sec">Responsável pelo check-in</p><div class="kv"><div class="full"><strong>' + esc(k.by) + '</strong><small>Telefone ' + esc(phone) + '</small></div></div>' + (staff && pn.length >= 8 ? '<div class="actions"><a class="btn sm" href="tel:+' + esc(wa) + '">Ligar</a><a class="btn sm" href="https://wa.me/' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a></div>' : '') : '<p class="hint">Ainda não houve check-in hoje.</p>') +
-    '<div class="care"><strong>Cuidados da criança</strong><span><b>Restrições alimentares:</b> ' + esc(k.note || 'Nenhuma informada') + '</span><span><b>Observações:</b> ' + esc(k.obs || 'Nenhuma') + '</span><span><b>Necessidades específicas:</b> ' + esc(k.needs || 'Não informado') + '</span></div>' +
+    (bdInfo(k) ? '<p class="hint">🎂 Aniversário: ' + esc(bdInfo(k).label) + ' · ' + turnLabel(bdInfo(k).turning).replace('faz', 'completa') + (bdInfo(k).days ? ' (em ' + bdInfo(k).days + ' dias)' : ' (hoje!)') + '</p>' : '') + '<div class="care"><strong>Cuidados da criança</strong><span><b>Restrições alimentares:</b> ' + esc(k.note || 'Nenhuma informada') + '</span><span><b>Observações:</b> ' + esc(k.obs || 'Nenhuma') + '</span><span><b>Necessidades específicas:</b> ' + esc(k.needs || 'Não informado') + '</span></div>' +
     (k.status !== 'out' ? '<div class="kv"><div><small>Check-in</small><strong>' + esc(k.time) + '</strong></div><div><small>Check-out</small><strong>' + esc(k.out || 'Ainda na sala') + '</strong></div>' +
       '<div class="full"><small>Tempo de permanência</small><strong>' + dur(k.time, k.out || now()) + (k.out ? '' : ' até agora') + '</strong></div>' +
       '<div class="full"><small>Identificação da criança</small><strong>#' + esc(k.code) + '</strong></div></div>' : '') +
@@ -341,7 +380,8 @@ function renderParent(me) {
   const unseen = liveAlerts().filter(a => ids.includes(a.kid) && !a.seen);
   let head, body, tabbar = false;
   if (p.screen === 'done') { head = bandLogo(); body = screenDone(); }
-  else if (p.screen === 'detail') { const k = kid(p.card); head = bandBack(esc(k.name), esc(k.age) + ' · ' + esc(room(k.room).name)); body = screenDetail(k, false); }
+  else if (p.screen === 'birthday') { const k = kid(p.card); head = bandBack('Parabéns!', esc(k.name)); body = screenBirthday(k); }
+  else if (p.screen === 'detail') { const k = kid(p.card); head = bandBack(esc(k.name), esc(ageOf(k)) + ' · ' + esc(room(k.room).name)); body = screenDetail(k, false); }
   else if (p.screen === 'perfil') { head = bandBack('Perfil', 'Família ' + esc(f.name)); body = screenPerfil(f); }
   else {
     tabbar = true; head = bandLogo();
@@ -356,14 +396,14 @@ function renderParent(me) {
 
 /* ================= APP DAS TIAS ================= */
 function kidRow(k) {
-  return '<article class="kc in"><div class="kh">' + avatar(k, 'lg') + '<div class="kb"><button type="button" class="link name" data-tkid="' + esc(k.id) + '">' + esc(k.name) + '</button><span class="meta">' + esc(k.age) + ' · desde ' + esc(k.time) + '</span><span>' + statusChip(k) + '</span></div></div>' + algBox(k) +
-    '<div class="actions"><button type="button" class="btn hl" data-alert="' + esc(k.id) + '">Avisar pais</button><button type="button" class="btn" data-out="' + esc(k.id) + '">Check-out</button></div></article>';
+  return '<article class="kc in' + (birthToday(k) ? ' bd' : '') + '"><div class="kh">' + avatar(k, 'lg') + '<div class="kb"><button type="button" class="link name" data-tkid="' + esc(k.id) + '">' + esc(k.name) + '</button><span class="meta">' + esc(ageOf(k)) + ' · desde ' + esc(k.time) + '</span><span>' + statusChip(k) + (birthToday(k) ? ' <span class="chip sun">🎂 Aniversário hoje!</span>' : '') + '</span></div></div>' + algBox(k) +
+    '<div class="actions">' + (birthToday(k) ? '<button type="button" class="btn" data-parabens="' + esc(k.id) + '">🎉 Parabenizar</button>' : '') + '<button type="button" class="btn hl" data-alert="' + esc(k.id) + '">Avisar pais</button><button type="button" class="btn" data-out="' + esc(k.id) + '">Check-out</button></div></article>';
 }
 
 function tsearch() { return '<label class="tsearch"><span class="vh">Buscar criança</span><input type="text" id="tq" placeholder="Nome da criança" value="' + esc(state.t.q || '') + '" autocomplete="off"></label>'; }
 function tresults() {
   const q = (state.t.q || '').trim().toLowerCase(), l = KIDS.filter(k => String(k.name).toLowerCase().includes(q));
-  return l.length ? l.map(k => '<article class="kc ' + esc(k.status) + '"><div class="kh">' + avatar(k) + '<div class="kb"><button type="button" class="link name" data-tkid="' + esc(k.id) + '">' + esc(k.name) + '</button><span class="meta">' + esc(k.age) + ' · ' + esc(room(k.room).name) + '</span><span>' + statusKid(k) + '</span></div></div>' + algBox(k) + '</article>').join('') : '<p class="hint">Nenhuma criança com esse nome.</p>';
+  return l.length ? l.map(k => '<article class="kc ' + esc(k.status) + '"><div class="kh">' + avatar(k) + '<div class="kb"><button type="button" class="link name" data-tkid="' + esc(k.id) + '">' + esc(k.name) + '</button><span class="meta">' + esc(ageOf(k)) + ' · ' + esc(room(k.room).name) + '</span><span>' + statusKid(k) + '</span></div></div>' + algBox(k) + '</article>').join('') : '<p class="hint">Nenhuma criança com esse nome.</p>';
 }
 function roomView(rid) {
   const r = room(rid), all = KIDS.filter(k => k.room === rid), t = tia(), mineRoom = !!t && t.room === rid;
@@ -373,7 +413,7 @@ function roomView(rid) {
     '<div class="big"><b>' + c + '</b><span>de ' + r.cap + ' vagas' + (c >= r.cap ? ' · lotada' : '') + '</span></div><div class="occ" aria-hidden="true"><i class="' + (c >= r.cap ? 'full' : '') + '" style="width:' + pct + '%"></i></div>' +
     '<div class="pills2"><span class="chip ' + (state.open ? 'ok' : 'sun') + '">' + (state.open ? 'Check-in aberto' : 'Check-in fechado') + '</span>' + (alg ? '<span class="chip hot">' + alg + ' com alergia</span>' : '') + (lf.length ? '<span class="chip left">' + lf.length + (lf.length > 1 ? ' já saíram' : ' já saiu') + '</span>' : '') + '</div></section>' +
     '<p class="sec">Em sala (' + c + ')</p>' + (inn.length ? inn.map(k => kidRow(k)).join('') : '<p class="hint">Ainda não há crianças nesta sala.</p>') +
-    (exp.length ? '<p class="sec">Esperadas (' + exp.length + ')</p>' + exp.map(k => '<article class="kc out"><div class="kh">' + avatar(k) + '<div class="kb"><strong>' + esc(k.name) + '</strong><span class="meta">' + esc(k.age) + '</span></div><button type="button" class="btn primary sm" data-tin="' + esc(k.id) + '"' + (state.open && c < r.cap ? '' : ' disabled') + '>Check-in</button></div>' + algBox(k) + '</article>').join('') : '') +
+    (exp.length ? '<p class="sec">Esperadas (' + exp.length + ')</p>' + exp.map(k => '<article class="kc out"><div class="kh">' + avatar(k) + '<div class="kb"><strong>' + esc(k.name) + '</strong><span class="meta">' + esc(ageOf(k)) + '</span></div><button type="button" class="btn primary sm" data-tin="' + esc(k.id) + '"' + (state.open && c < r.cap ? '' : ' disabled') + '>Check-in</button></div>' + algBox(k) + '</article>').join('') : '') +
     (lf.length ? '<p class="sec">Já saíram (' + lf.length + ')</p>' + lf.map(k => '<article class="kc left"><div class="kh">' + avatar(k, 'sm') + '<div class="kb"><strong>' + esc(k.name) + '</strong><span class="meta">✓ Saiu às ' + esc(k.out) + (k.pick ? ' com ' + esc(k.pick) : '') + '</span></div><span class="chip left">Saiu</span></div></article>').join('') : '');
 }
 
@@ -382,13 +422,13 @@ function renderTia(me) {
   const t = tia(), s = state.t;
   if (!t) return skelHtml();
   let head, body, tabbar = false;
-  if (s.screen === 'kid') { const k = kid(s.kid); head = bandBack(esc(k.name), esc(k.age) + ' · ' + esc(room(k.room).name)); body = screenDetail(k, true); }
+  if (s.screen === 'kid') { const k = kid(s.kid); head = bandBack(esc(k.name), esc(ageOf(k)) + ' · ' + esc(room(k.room).name)); body = screenDetail(k, true); }
   else if (s.screen === 'room') { head = bandBack(room(s.room).name, 'Visão da sala'); body = roomView(s.room); }
   else {
     tabbar = true; head = bandTia(t);
     if (s.tab === 'salas') {
       const ent = KIDS.filter(k => k.status !== 'out').length, ins = KIDS.filter(k => k.status === 'in').length, lft = KIDS.filter(k => k.status === 'left').length;
-      body = '<div><h2>' + esc(state.svc) + '</h2><p class="sub">' + esc(todayLong()) + '</p></div><div class="sum3"><div><b>' + ent + '</b><span>check-ins</span></div><div class="in"><b>' + ins + '</b><span>em sala</span></div><div class="out"><b>' + lft + '</b><span>check-out</span></div></div>' + tsearch() + ((s.q || '').trim() ? tresults() : '<p class="sec">Salas</p>' + ROOMS.map(r => { const c = inRoom(r.id); return '<button type="button" class="roomcard" data-troom="' + esc(r.id) + '"><div class="row"><strong>' + esc(r.name) + '</strong><span class="chip' + (c >= r.cap ? ' sun' : '') + '">' + c + '/' + r.cap + (c >= r.cap ? ' · lotada' : '') + '</span></div><span class="meta">' + esc(r.ages) + '</span></button>'; }).join(''));
+      body = '<div><h2>' + esc(state.svc) + '</h2><p class="sub">' + esc(todayLong()) + '</p></div>' + (KIDS.some(birthToday) ? '<section class="bdbanner"><strong>🎂 Aniversariantes de hoje</strong><span>' + KIDS.filter(birthToday).map(k => esc(firstName(k)) + ' (' + esc(room(k.room).name) + ')').join(', ') + '</span></section>' : '') + '<div class="sum3"><div><b>' + ent + '</b><span>check-ins</span></div><div class="in"><b>' + ins + '</b><span>em sala</span></div><div class="out"><b>' + lft + '</b><span>check-out</span></div></div>' + tsearch() + ((s.q || '').trim() ? tresults() : '<p class="sec">Salas</p>' + ROOMS.map(r => { const c = inRoom(r.id); return '<button type="button" class="roomcard" data-troom="' + esc(r.id) + '"><div class="row"><strong>' + esc(r.name) + '</strong><span class="chip' + (c >= r.cap ? ' sun' : '') + '">' + c + '/' + r.cap + (c >= r.cap ? ' · lotada' : '') + '</span></div><span class="meta">' + esc(r.ages) + '</span></button>'; }).join(''));
     } else if (s.tab === 'avisos') {
       const all = liveAlerts().slice().reverse();
       body = '<div><h2>Avisos enviados</h2><p class="sub">Acompanhe quem já respondeu.</p></div>' + (all.length ? all.map(a => '<article class="trow"><div class="time">' + esc(a.time) + ' · ' + esc(a.by || 'Equipe') + '</div><div><strong>' + esc(kid(a.kid).name) + '</strong><div>' + esc(a.text) + '</div></div><span>' + (a.reply ? '<span class="chip ok">Responsável a caminho</span>' : '<span class="chip sun">Sem resposta ainda</span>') + '</span></article>').join('') : '<p class="hint">Ainda não há avisos neste culto.</p>');
@@ -510,7 +550,10 @@ function gPainel() {
       '<span class="meta">' + esc(r.ages) + ' · ' + (tt ? esc(tt.name) : 'Sem tia definida') + '</span><div class="occ" aria-hidden="true"><i class="' + (c >= r.cap ? 'full' : '') + '" style="width:' + pct + '%"></i></div>' +
       (canManage() ? '<label>Capacidade da sala<input type="number" min="1" max="40" value="' + r.cap + '" data-cap="' + esc(r.id) + '"></label>' : '<span class="meta">Capacidade: ' + r.cap + ' crianças</span>') + '</article>';
   }).join('');
-  return '<div><h1>Painel</h1><p class="sub">' + esc(state.svc) + ' · ' + esc(todayLong()) + '</p></div>' + pendNotice() + staleHtml() +
+  const bt = KIDS.filter(birthToday), bm = KIDS.filter(k => { const b = bdInfo(k); return b && b.days <= 30; }).length, ab = absentKids().length;
+  const care = '<section class="care2"><button type="button" class="tile" data-gs="aniversarios"><span class="ic">' + IC.cake + '</span><span><b>' + bm + '</b><small>aniversários em 30 dias</small></span></button><button type="button" class="tile" data-gs="aniversarios" data-bfset="ausentes"><span class="ic">' + IC.kid + '</span><span><b>' + ab + '</b><small>sem vir há 3 semanas</small></span></button></section>' +
+    (bt.length ? '<section class="bdbanner"><strong>🎂 Aniversariantes de hoje</strong><span>' + bt.map(k => esc(firstName(k)) + ' (' + bdInfo(k).turning + ')').join(', ') + '</span></section>' : '');
+  return '<div><h1>Painel</h1><p class="sub">' + esc(state.svc) + ' · ' + esc(todayLong()) + '</p></div>' + pendNotice() + staleHtml() + care +
     '<section class="stats" aria-label="Indicadores"><div class="stat main"><b>' + inside + '</b><span>em sala agora</span></div><div class="stat"><b>' + entered + '</b><span>entraram hoje</span></div><div class="stat"><b>' + left + '</b><span>já saíram</span></div><div class="stat"><b>' + vis + '</b><span>visitantes</span></div><div class="stat' + (alg ? ' warn' : '') + '"><b>' + alg + '</b><span>com alergia em sala</span></div></section>' +
     '<div class="two"><section class="panel"><h2>Check-in do culto</h2><div class="form inline svcf"><label>Nome do culto<input type="text" maxlength="60" data-svcname value="' + esc(state.svc) + '"></label><label>Check-in começa às<input type="text" maxlength="10" placeholder="08:30" data-opens value="' + esc(state.opens) + '"></label></div><p class="meta">' + (state.open ? 'Aberto: as famílias já podem fazer check-in.' : 'Fechado: as famílias ainda não conseguem entrar.') + '</p><div class="actions"><button type="button" class="btn ' + (state.open ? '' : 'hl') + '" data-toggle>' + (state.open ? 'Check-in aberto · fechar' : 'Check-in fechado · abrir') + '</button><button type="button" class="btn" data-endservice>Encerrar culto</button></div><p class="meta">Ao encerrar, as salas zeram, o check-in fecha e o total do dia vai para os relatórios.</p></section>' +
     '<section class="panel"><div class="vqrow">' + qr(visitorUrl()) + '<div><h2>QR Code para visitantes</h2><p class="meta">Imprima e fixe na entrada. A equipe também tem este QR Code no app, na aba Visitantes.</p><a class="btn sm" href="' + esc(visitorUrl()) + '" target="_blank" rel="noopener">Abrir página do visitante</a></div></div></section></div>' +
@@ -519,9 +562,8 @@ function gPainel() {
 }
 
 const RELS = ['mãe', 'pai', 'avó', 'avô', 'tio', 'tia', 'madrinha', 'padrinho', 'outro responsável'];
-const ageNum = k => /menos/i.test(String(k.age || '')) ? 0 : Math.min(11, +((String(k.age || '').match(/\d+/) || [0])[0]));
 function kidEditForm(k) {
-  return '<form class="form inline" id="ke" data-kid="' + esc(k.id) + '" autocomplete="off"><label>Nome<input type="text" id="ke-n" maxlength="80" value="' + esc(k.name) + '"></label><label>Idade<select id="ke-a">' + ageOpts(ageNum(k)) + '</select></label><label>Sala<select id="ke-r">' + ROOMS.map(r => '<option value="' + esc(r.id) + '"' + (r.id === k.room ? ' selected' : '') + '>' + esc(r.name) + '</option>').join('') + '</select></label><label>Alergias ou restrições<input type="text" id="ke-o" maxlength="300" value="' + esc(k.note) + '"></label><label>Observações<input type="text" id="ke-b" maxlength="300" value="' + esc(k.obs) + '"></label><label>Necessidades específicas<input type="text" id="ke-s" maxlength="300" value="' + esc(k.needs) + '"></label><button type="submit" class="btn primary">Salvar criança</button></form>';
+  return '<form class="form inline" id="ke" data-kid="' + esc(k.id) + '" autocomplete="off"><label>Nome<input type="text" id="ke-n" maxlength="80" value="' + esc(k.name) + '"></label><label>Data de nascimento<input type="date" id="ke-d" value="' + esc(k.birth || '') + '" max="' + todayKey() + '"></label><label>Sala<select id="ke-r">' + ROOMS.map(r => '<option value="' + esc(r.id) + '"' + (r.id === k.room ? ' selected' : '') + '>' + esc(r.name) + '</option>').join('') + '</select></label><label>Alergias ou restrições<input type="text" id="ke-o" maxlength="300" value="' + esc(k.note) + '"></label><label>Observações<input type="text" id="ke-b" maxlength="300" value="' + esc(k.obs) + '"></label><label>Necessidades específicas<input type="text" id="ke-s" maxlength="300" value="' + esc(k.needs) + '"></label><button type="submit" class="btn primary">Salvar criança</button></form>';
 }
 function famTable() {
   const q = state.gq.trim().toLowerCase(), ff = state.ff;
@@ -549,8 +591,8 @@ function famDetail(f) {
   return noticeHtml() + '<div class="head"><div><button type="button" class="btn sm" data-fedit="' + fid + '">‹ Voltar às famílias</button><h1 style="margin-top:12px">Família ' + esc(f.name) + '</h1><p class="sub">' + esc(f.phone || 'Sem telefone') + (f.visitor ? ' · visitante' : '') + ' · ' + ks.length + (ks.length === 1 ? ' criança' : ' crianças') + '</p></div></div>' +
     '<section class="panel"><h2>Dados da família</h2><form class="form inline" id="fe" data-fid="' + fid + '" autocomplete="off"><label>Sobrenome / nome<input type="text" id="fe-n" maxlength="80" value="' + esc(f.name) + '"></label><label>Telefone de contato<input type="tel" id="fe-p" maxlength="30" value="' + esc(f.phone) + '"></label><button type="submit" class="btn primary">Salvar dados</button></form>' +
     '<p class="hint">O login do responsável não muda aqui. Para trocá-lo, use Acessos.</p><div>' + ph + '</div></section>' +
-    '<section class="panel"><h2>Crianças</h2>' + (ks.map(k => '<div class="grow"><span class="kmini">' + avatar(k, 'sm') + '<span><strong>' + esc(k.name) + '</strong> <span class="meta">· ' + esc(k.age) + ' · ' + esc(room(k.room).name) + '</span>' + (k.note ? ' <span class="chip hot">' + esc(k.note) + '</span>' : '') + '</span></span><span class="gacts"><button type="button" class="btn sm" data-kedit="' + esc(k.id) + '">' + (state.kedit === k.id ? 'Fechar' : 'Editar') + '</button><button type="button" class="btn sm danger" data-kdel="' + esc(k.id) + '">Excluir</button></span></div>' + (state.kedit === k.id ? kidEditForm(k) : '')).join('') || '<p class="hint">Nenhuma criança ainda.</p>') +
-    '<h3>Incluir criança</h3><form class="form inline" id="ka" data-fid="' + fid + '" autocomplete="off"><label>Nome<input type="text" id="ka-n" maxlength="80"></label><label>Idade<select id="ka-a">' + ageOpts(3) + '</select></label><label>Alergias ou cuidados<input type="text" id="ka-o" maxlength="300" placeholder="Opcional"></label><button type="submit" class="btn primary">Incluir criança</button></form></section>' +
+    '<section class="panel"><h2>Crianças</h2>' + (ks.map(k => '<div class="grow"><span class="kmini">' + avatar(k, 'sm') + '<span><strong>' + esc(k.name) + '</strong> <span class="meta">· ' + esc(ageOf(k)) + ' · ' + esc(room(k.room).name) + '</span>' + (k.note ? ' <span class="chip hot">' + esc(k.note) + '</span>' : '') + '</span></span><span class="gacts"><button type="button" class="btn sm" data-kedit="' + esc(k.id) + '">' + (state.kedit === k.id ? 'Fechar' : 'Editar') + '</button><button type="button" class="btn sm danger" data-kdel="' + esc(k.id) + '">Excluir</button></span></div>' + (state.kedit === k.id ? kidEditForm(k) : '')).join('') || '<p class="hint">Nenhuma criança ainda.</p>') +
+    '<h3>Incluir criança</h3><form class="form inline" id="ka" data-fid="' + fid + '" autocomplete="off"><label>Nome<input type="text" id="ka-n" maxlength="80"></label><label>Data de nascimento<input type="date" id="ka-d" max="' + todayKey() + '"></label><label>Alergias ou cuidados<input type="text" id="ka-o" maxlength="300" placeholder="Opcional"></label><button type="submit" class="btn primary">Incluir criança</button></form></section>' +
     '<section class="panel"><h2>Autorizados a retirar</h2>' + gl.map((g, i) => '<div class="grow"><span>' + esc(g) + '</span>' + (gl.length > 1 ? '<span class="gacts"><button type="button" class="btn sm danger" data-grm="' + fid + ':' + i + '">Remover</button></span>' : '') + '</div>').join('') +
     '<h3>Incluir pessoa</h3><form class="form inline" id="ga" data-fid="' + fid + '" autocomplete="off"><label>Nome completo<input type="text" id="ga-n" maxlength="80"></label><label>Quem é<select id="ga-r">' + RELS.map(r => '<option>' + r + '</option>').join('') + '</select></label><button type="submit" class="btn primary">Incluir pessoa</button></form></section>' +
     '<section class="panel"><button type="button" class="btn danger" data-fdel="' + fid + '">Excluir esta família</button></section>';
@@ -558,7 +600,7 @@ function famDetail(f) {
 
 function gFamilias() {
   if (state.fedit) { const fo = FAMS.find(x => x.id === state.fedit); if (fo) return famDetail(fo); state.fedit = null; }
-  const form = state.gform ? '<form class="form inline" id="nf" autocomplete="off"><label>Sobrenome da família<input type="text" id="nf-s"></label><label>Responsável<input type="text" id="nf-g" placeholder="Nome completo"></label><label>Telefone<input type="tel" id="nf-p" placeholder="(00) 90000-0000"></label><label>Login da família (opcional)<input type="text" id="nf-l" autocapitalize="none" placeholder="Em branco = o telefone"></label><label>Senha (opcional)<input type="text" id="nf-w" autocomplete="off" placeholder="Em branco = gerar automática"></label><label class="check"><input type="checkbox" id="nf-g2"><span>Entra com a conta Google (sem senha). Coloque o e-mail Google no campo Login.</span></label><label>Nome da criança<input type="text" id="nf-n"></label><label>Idade<select id="nf-a">' + ageOpts(3) + '</select></label><label>Alergias ou cuidados<input type="text" id="nf-o" placeholder="Opcional"></label><button type="submit" class="btn primary">Salvar cadastro</button></form>' : '';
+  const form = state.gform ? '<form class="form inline" id="nf" autocomplete="off"><label>Sobrenome da família<input type="text" id="nf-s"></label><label>Responsável<input type="text" id="nf-g" placeholder="Nome completo"></label><label>Telefone<input type="tel" id="nf-p" placeholder="(00) 90000-0000"></label><label>Login da família (opcional)<input type="text" id="nf-l" autocapitalize="none" placeholder="Em branco = o telefone"></label><label>Senha (opcional)<input type="text" id="nf-w" autocomplete="off" placeholder="Em branco = gerar automática"></label><label class="check"><input type="checkbox" id="nf-g2"><span>Entra com a conta Google (sem senha). Coloque o e-mail Google no campo Login.</span></label><label>Nome da criança<input type="text" id="nf-n"></label><label>Data de nascimento da criança<input type="date" id="nf-d" max="' + todayKey() + '"></label><label>Alergias ou cuidados<input type="text" id="nf-o" placeholder="Opcional"></label><button type="submit" class="btn primary">Salvar cadastro</button></form>' : '';
   const pills = [['todas', 'Todas'], ['cadastradas', 'Cadastradas'], ['visitantes', 'Visitantes'], ['alergia', 'Com alergia']].map(x => '<button type="button" data-ff="' + x[0] + '" aria-pressed="' + (state.ff === x[0]) + '">' + x[1] + '</button>').join('');
   return noticeHtml() + '<div class="head"><div><h1>Famílias</h1><p class="sub">' + FAMS.length + ' famílias cadastradas</p></div><button type="button" class="btn primary" data-gform>' + (state.gform ? 'Fechar formulário' : 'Nova família') + '</button></div>' + form +
     '<div class="tools"><input type="text" id="g-q" value="' + esc(state.gq) + '" placeholder="Buscar por família, responsável, telefone ou criança" aria-label="Buscar famílias"><div class="pills" role="group" aria-label="Filtrar famílias">' + pills + '</div></div>' +
@@ -574,6 +616,35 @@ function gEquipe() {
     '<h2>Funções e acessos</h2><div class="rcards">' + roles.map(r => '<article class="rc"><h3>' + r[0] + '</h3><span class="chip" style="justify-self:start">' + r[1] + '</span><span>' + r[2] + '</span></article>').join('') + '</div>';
 }
 
+function sendParabens(k, by) {
+  const al = { id: 'a' + uid8(), at: Date.now(), fam: k.fam, kid: k.id, text: 'Parabéns, ' + firstName(k) + '! 🎉 Hoje é um dia muito especial. Todo o Ministério Infantil está comemorando com você. Deus te abençoe!', time: now(), reply: false, seen: false, by: by };
+  state.alerts.push(al); if (cloudOn()) Cloud.pushAlert(al);
+  log(by, 'Parabéns enviados no app para ' + k.name + '.'); render(); toast('Parabéns enviados para a família de ' + firstName(k) + '.');
+}
+function bdCard(k, opts) {
+  const f = fam(k.fam), b = bdInfo(k), ph = f ? f.phone : '';
+  const when = b.days === 0 ? 'Hoje!' : b.days === 1 ? 'Amanhã' : 'em ' + b.days + ' dias';
+  return '<article class="bdc' + (b.days === 0 ? ' today' : '') + '"><div class="kh">' + avatar(k, 'lg') + '<div class="kb"><strong>' + esc(k.name) + '</strong><span class="meta">' + turnLabel(b.turning) + ' · ' + esc(b.label) + ' (' + esc(b.week) + ')</span><span class="chips"><span class="chip ' + (b.days === 0 ? 'sun' : '') + '">' + (b.days === 0 ? '🎂 ' : '') + when + '</span><span class="chip left">' + esc(room(k.room).name) + '</span></span></div></div>' +
+    '<div class="actions">' + (ph ? '<a class="btn sm hl" href="' + esc(waLink(ph, birthMsg(k, f))) + '" target="_blank" rel="noopener">WhatsApp</a><a class="btn sm" href="tel:+' + esc(waNum(ph)) + '">Ligar</a>' : '') + (b.days === 0 ? '<button type="button" class="btn sm primary" data-parabens="' + esc(k.id) + '">Enviar parabéns no app</button>' : '') + '</div></article>';
+}
+function gAniversarios() {
+  const withB = KIDS.filter(k => bdInfo(k)).map(k => ({ k, b: bdInfo(k) })).sort((x, y) => x.b.days - y.b.days);
+  const noB = KIDS.filter(k => !bdInfo(k) && !k.visitor).length;
+  const tabs = { hoje: withB.filter(x => x.b.days === 0), semana: withB.filter(x => x.b.days <= 7), mes: withB.filter(x => x.b.days <= 30) };
+  const abs = absentKids(), f = state.bf;
+  const pills = [['hoje', 'Hoje (' + tabs.hoje.length + ')'], ['semana', '7 dias (' + tabs.semana.length + ')'], ['mes', '30 dias (' + tabs.mes.length + ')'], ['ausentes', 'Sem vir (' + abs.length + ')']].map(x => '<button type="button" data-bf="' + x[0] + '" aria-pressed="' + (f === x[0]) + '">' + x[1] + '</button>').join('');
+  let body;
+  if (f === 'ausentes') {
+    body = abs.length ? '<p class="hint">Crianças que já vieram, mas não aparecem há 3 semanas ou mais. Um contato carinhoso faz diferença.</p><div class="frows">' + abs.map(x => {
+      const fa = fam(x.k.fam), ph = fa ? fa.phone : '';
+      return '<article class="bdc"><div class="kh">' + avatar(x.k, 'lg') + '<div class="kb"><strong>' + esc(x.k.name) + '</strong><span class="meta">Família ' + esc(fa ? fa.name : '') + ' · último culto ' + esc(x.lv.label) + '</span><span class="chips"><span class="chip sun">Sem vir há ' + Math.floor(x.lv.days / 7) + ' semanas</span></span></div></div><div class="actions">' + (ph ? '<a class="btn sm hl" href="' + esc(waLink(ph, missMsg(x.k, fa))) + '" target="_blank" rel="noopener">WhatsApp</a><a class="btn sm" href="tel:+' + esc(waNum(ph)) + '">Ligar</a>' : '') + '</div></article>';
+    }).join('') + '</div>' : '<div class="empty">Ninguém está sumido. Que bom! Quando uma criança ficar 3 semanas ou mais sem vir, ela aparece aqui.</div>';
+  } else {
+    const list = tabs[f] || tabs.hoje;
+    body = list.length ? '<div class="frows">' + list.map(x => bdCard(x.k)).join('') + '</div>' : '<div class="empty">' + (f === 'hoje' ? 'Nenhum aniversariante hoje.' : 'Nenhum aniversariante neste período.') + '</div>';
+  }
+  return noticeHtml() + '<div><h1>Aniversários</h1><p class="sub">Parabenize e cuide das famílias de perto.</p></div>' + (noB ? '<p class="note">' + noB + (noB === 1 ? ' criança está' : ' crianças estão') + ' sem data de nascimento. Preencha em Famílias, dentro da família.</p>' : '') + '<div class="pills">' + pills + '</div>' + body;
+}
 function gAgenda() {
   const ed = state.eedit ? EVENTS.find(e => e.id === state.eedit) : null, show = state.eform || !!ed;
   const dv = ed ? ed.day + '/' + String(MONTHS.indexOf(ed.mon) + 1).padStart(2, '0') : '';
@@ -645,9 +716,9 @@ function renderGestao() {
   const ob = onboard(u, 'gestao'); if (ob) return ob;
   const allowed = PERMS[u.role];
   if (!allowed.includes(state.g)) state.g = 'painel';
-  const ICS = { painel: IC.grid, familias: IC.users, equipe: IC.kid, agenda: IC.cal, relatorios: IC.chart, acessos: IC.key, registro: IC.list };
+  const ICS = { painel: IC.grid, familias: IC.users, equipe: IC.kid, agenda: IC.cal, aniversarios: IC.cake, relatorios: IC.chart, acessos: IC.key, registro: IC.list };
   const nav = '<nav aria-label="Seções da gestão">' + SECTIONS.filter(x => allowed.includes(x[0])).map(x => '<button type="button" data-gs="' + x[0] + '"' + (state.g === x[0] ? ' aria-current="page"' : '') + '>' + ICS[x[0]] + '<span>' + x[1] + '</span></button>').join('') + '</nav>';
-  const body = ({ painel: gPainel, familias: gFamilias, equipe: gEquipe, agenda: gAgenda, relatorios: gRelatorios, acessos: gAcessos, registro: gRegistro })[state.g]();
+  const body = ({ painel: gPainel, familias: gFamilias, equipe: gEquipe, agenda: gAgenda, aniversarios: gAniversarios, relatorios: gRelatorios, acessos: gAcessos, registro: gRegistro })[state.g]();
   const cur = SECTIONS.find(x => x[0] === state.g), ini = esc((u.name || '?').trim().charAt(0).toUpperCase());
   const drawer = '<div class="drawer" aria-label="Menu"><div class="duser"><span class="dav">' + ini + '</span><div><strong>' + esc(u.name) + '</strong><small>' + ROLES[u.role] + '</small></div></div>' + nav.replace('aria-label="Seções da gestão"', 'aria-label="Seções"') +
     '<div class="dfoot">' + (u.tia ? '<button type="button" data-goto="index.html">' + IC.door + 'Minha sala (app da equipe)</button>' : '') + '<button type="button" data-themetoggle><span class="moon">' + IC.moon + '</span><span class="sun">' + IC.sun + '</span>Modo claro / escuro</button><button type="button" data-logout>' + IC.out + 'Sair</button></div></div>';
@@ -662,7 +733,7 @@ function renderVisitor() {
     const k = kid(state.visit), f = fam(k.fam), g = first(guards(f)[0]);
     const als = kidAlerts(k.id).slice().reverse();
     return '<div class="phone"><div class="vok">' + IC.check + '<h1>Tudo certo, ' + esc(g) + '!</h1><p class="sub">O check-in de ' + esc(k.name.split(' ')[0]) + ' foi confirmado. Sejam bem-vindos!</p></div>' +
-      '<section class="ticket"><div class="th">' + avatar(k, 'lg') + '<div><strong>' + esc(k.name) + '</strong><small>' + esc(k.age) + ' · Sala ' + esc(room(k.room).name) + '</small></div></div>' +
+      '<section class="ticket"><div class="th">' + avatar(k, 'lg') + '<div><strong>' + esc(k.name) + '</strong><small>' + esc(ageOf(k)) + ' · Sala ' + esc(room(k.room).name) + '</small></div></div>' +
       '<div class="tb"><p class="sec">QR Code de retirada</p>' + qr(k.code) + '<div class="code">' + esc(k.code) + '</div><p class="meta">Mostre este código à equipe na saída. Só quem fez o cadastro pode retirar a criança. Dica: tire um print desta tela.</p></div></section>' +
       '<p class="meta">Deixe esta página aberta durante o culto. Se a equipe precisar de você, o aviso aparece aqui e, se você permitir notificações no navegador, também chega como notificação. Você não precisou baixar nenhum aplicativo.</p>' +
       '<p class="sec">Avisos da equipe</p>' + (als.length ? als.map(a => alertCard(a, true)).join('') : '<p class="hint">Ainda não há avisos.</p>') +
@@ -843,6 +914,8 @@ document.addEventListener('click', e => {
     return;
   }
   if (d.uedit) { state.sheet = { type: 'uedit', uid: d.uedit }; return render(); }
+  if (d.bf) { state.bf = d.bf; return render(); }
+  if (d.parabens) { const k = kid(d.parabens), nm = (sessUser('gestao') || {}).name || 'Equipe'; sendParabens(k, nm); return; }
   if (d.wipe) { state.sheet = { type: 'wipe', what: d.wipe }; return render(); }
   if ('myroom' in d) { state.sheet = { type: 'myroom' }; return render(); }
   if ('mypw' in d) { state.sheet = { type: 'mypw', err: '' }; return render(); }
@@ -870,7 +943,7 @@ document.addEventListener('click', e => {
   if ('menu' in d) { state.menu = true; const sh = $('.shell'); if (sh) sh.classList.add('open'); return; }
   if ('menuclose' in d) { state.menu = false; const sh = $('.shell'); if (sh) sh.classList.remove('open'); return; }
   if (d.gs) {
-    const go = () => { state.g = d.gs; state.notice = null; state.menu = false; render(); window.scrollTo(0, 0); };
+    const go = () => { if (d.bfset) state.bf = d.bfset; state.g = d.gs; state.notice = null; state.menu = false; render(); window.scrollTo(0, 0); };
     const sh = $('.shell.open'); if (sh) { sh.classList.remove('open'); setTimeout(go, 230); return; }
     return go();
   }
@@ -904,6 +977,8 @@ document.addEventListener('click', e => {
     EVENTS.splice(EVENTS.indexOf(ev), 1); if (state.eedit === d.edel) state.eedit = null;
     log(actor(), 'Evento excluído: ' + ev.n + '.'); render(); toast('Evento excluído.'); return;
   }
+  if (d.bday) { state.p.screen = 'birthday'; state.p.card = d.bday; return render(); }
+  if ('bback' in d) { state.p.screen = null; return render(); }
   if (d.tab) { p.tab = d.tab; p.screen = null; if (d.tab === 'avisos') markSeen(); return render(); }
   if ('pushopen' in d) { markSeen(); p.tab = 'avisos'; p.screen = null; return render(); }
   if ('pushclose' in d) { markSeen(); return render(); }
@@ -935,6 +1010,7 @@ document.addEventListener('click', e => {
     doCheckIn(k, first(guards(f)[0])); log(tia().name, 'Check-in de ' + k.name + ' (' + room(k.room).name + ').'); render();
     toast('Check-in de ' + k.name.split(' ')[0] + ' feito.'); return;
   }
+  if (d.parabens) { sendParabens(kid(d.parabens), tia().name); return; }
   if (d.alert) { state.sheet = { type: 'alert', kid: d.alert, key: null, text: '' }; return render(); }
   if (d.move) { state.sheet = { type: 'move', kid: d.move }; return render(); }
   if ('domove' in d) {
@@ -1127,8 +1203,10 @@ document.addEventListener('submit', e => {
   }
   if (id === 'nf') {
     e.preventDefault();
-    const s = $('#nf-s').value.trim(), g = $('#nf-g').value.trim(), ph = $('#nf-p').value.trim(), lg = $('#nf-l').value.trim(), pwd = $('#nf-w').value.trim(), n = $('#nf-n').value.trim(), a = +$('#nf-a').value, o = $('#nf-o').value.trim();
+    const s = $('#nf-s').value.trim(), g = $('#nf-g').value.trim(), ph = $('#nf-p').value.trim(), lg = $('#nf-l').value.trim(), pwd = $('#nf-w').value.trim(), n = $('#nf-n').value.trim(), bd = $('#nf-d').value, o = $('#nf-o').value.trim();
     if (!s || !g || !ph || !n) { toast('Preencha família, responsável, telefone e nome da criança.'); return; }
+    if (!validBirth(bd)) { toast('Informe a data de nascimento da criança.'); return; }
+    const a = Math.min(11, yearsOfBirth(bd));
     if (digits(ph).length < 8) { toast('Informe um telefone válido, com DDD.'); return; }
     if (pwd && pwd.length < 8) { toast('A senha precisa ter pelo menos 8 caracteres.'); return; }
     if (!lg && USERS.some(u => u.phone && digits(u.phone) === digits(ph))) { toast('Já existe um acesso com este telefone. Informe outro login para esta família.'); return; }
@@ -1137,7 +1215,7 @@ document.addEventListener('submit', e => {
       FAMS.push({ id: fid, name: s, phone: ph, guardians: [g + ' (responsável)'] });
       if (local) USERS.push({ id: 'u' + uid8(), role: 'pais', name: g, login: '', phone: ph, pass: pw, active: true, fam: fid });
       state.notice = { title: 'Acesso criado para a família ' + s, text: 'O responsável entra com o login ' + (lgn || ph) + ' e a senha provisória ' + pw + '. ' + (local ? 'No sistema real, ele recebe um convite e cria a própria senha.' : 'Anote agora. No primeiro acesso ele cria a própria senha. Você pode ver ou mudar o login e a senha depois em Acessos.') };
-      KIDS.push({ id: 'kf' + uid8(), name: n + ' ' + s, age: ageLabel(a), room: rid, fam: fid, note: o, obs: '', status: 'out', time: '', out: '', by: '', code: 'CAD-' + rnd4() });
+      KIDS.push({ id: 'kf' + uid8(), name: n + ' ' + s, age: ageLabel(a), birth: bd, room: rid, fam: fid, note: o, obs: '', status: 'out', time: '', out: '', by: '', code: 'CAD-' + rnd4() });
       log(actor(), 'Cadastro da família ' + s + ' (' + n + ', ' + room(rid).name + ').');
       state.gform = false; render();
     };
@@ -1161,7 +1239,7 @@ document.addEventListener('submit', e => {
     e.preventDefault();
     const k = KIDS.find(x => x.id === e.target.dataset.kid), n = $('#ke-n').value.trim();
     if (!k || !n) { toast('Informe o nome da criança.'); return; }
-    k.name = n.slice(0, 80); k.age = ageLabel(+$('#ke-a').value); k.room = $('#ke-r').value;
+    k.name = n.slice(0, 80); const bd = $('#ke-d').value; if (bd) { if (!validBirth(bd)) { toast('Data de nascimento inválida.'); return; } k.birth = bd; k.age = ageLabel(Math.min(11, yearsOfBirth(bd))); } k.room = $('#ke-r').value;
     k.note = $('#ke-o').value.trim().slice(0, 300); k.obs = $('#ke-b').value.trim().slice(0, 300); k.needs = $('#ke-s').value.trim().slice(0, 300);
     state.kedit = null; log(actor(), 'Cadastro de ' + k.name + ' alterado.'); render(); toast('Criança atualizada.'); return;
   }
@@ -1174,10 +1252,12 @@ document.addEventListener('submit', e => {
       if (!Array.isArray(f.guardians)) f.guardians = [];
       f.guardians.push(n + ' (' + $('#ga-r').value + ')'); log(actor(), 'Incluiu ' + n + ' entre os autorizados da família ' + f.name + '.'); render(); toast('Pessoa autorizada incluída.'); return;
     }
-    let n = $('#ka-n').value.trim(); const a = +$('#ka-a').value, o = $('#ka-o').value.trim().slice(0, 300);
+    let n = $('#ka-n').value.trim(); const bd = $('#ka-d').value, o = $('#ka-o').value.trim().slice(0, 300);
     if (!n || n.length > 80) { toast('Informe o nome da criança.'); return; }
+    if (!validBirth(bd)) { toast('Informe a data de nascimento da criança.'); return; }
+    const a = Math.min(11, yearsOfBirth(bd));
     if (!/\s/.test(n) && !f.visitor) n += ' ' + f.name;
-    KIDS.push({ id: 'kf' + uid8(), name: n, age: ageLabel(a), room: roomForAge(a), fam: f.id, note: o, obs: '', status: 'out', time: '', out: '', by: '', code: 'CAD-' + rnd4() });
+    KIDS.push({ id: 'kf' + uid8(), name: n, age: ageLabel(a), birth: bd, room: roomForAge(a), fam: f.id, note: o, obs: '', status: 'out', time: '', out: '', by: '', code: 'CAD-' + rnd4() });
     log(actor(), 'Incluiu a criança ' + n + ' na família ' + f.name + '.'); render(); toast('Criança incluída.'); return;
   }
   if (id === 'ne') {
