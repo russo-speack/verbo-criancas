@@ -345,13 +345,13 @@ function screenDone() {
 function screenDetail(k, staff) {
   const f = fam(k.fam), phone = f.phone || '';
   const pn = digits(phone), wa = pn.length && pn.length <= 11 ? '55' + pn : pn;
-  const head = '<div class="kh" style="justify-content:center;flex-direction:column;text-align:center">' + avatar(k, 'xl') + (!staff ? '<label class="btn sm photo">' + IC.cam + 'Trocar foto<input type="file" accept="image/*" data-photo="' + esc(k.id) + '" class="vh"></label>' : '') + '<span>' + statusKid(k) + '</span></div>' + algBox(k) + (k.moved ? '<p class="meta" style="text-align:center">Criança transferida de sala por: ' + esc(k.moved) + '</p>' : '');
+  const qrTile = !staff && k.status === 'in' ? '<button type="button" class="qrtile" data-qr="' + esc(k.id) + '" aria-label="Abrir o QR Code de retirada em tela cheia">' + qr(k.code) + '<span>Toque para ampliar</span></button>' : '';
+  const head = '<div class="dhead' + (qrTile ? ' withqr' : '') + '"><div class="kh" style="justify-content:center;flex-direction:column;text-align:center">' + avatar(k, 'xl') + (!staff ? '<label class="btn sm photo">' + IC.cam + 'Trocar foto<input type="file" accept="image/*" data-photo="' + esc(k.id) + '" class="vh"></label>' : '') + '<span>' + statusKid(k) + '</span></div>' + qrTile + '</div>' + algBox(k) + (k.moved ? '<p class="meta" style="text-align:center">Criança transferida de sala por: ' + esc(k.moved) + '</p>' : '');
   return head + (k.by ? '<p class="sec">Responsável pelo check-in</p><div class="kv"><div class="full"><strong>' + esc(k.by) + '</strong><small>Telefone ' + esc(phone) + '</small></div></div>' + (staff && pn.length >= 8 ? '<div class="actions"><a class="btn sm" href="tel:+' + esc(wa) + '">Ligar</a><a class="btn sm" href="https://wa.me/' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a></div>' : '') : '<p class="hint">Ainda não houve check-in hoje.</p>') +
     (bdInfo(k) ? '<p class="hint">🎂 Aniversário: ' + esc(bdInfo(k).label) + ' · ' + turnLabel(bdInfo(k).turning).replace('faz', 'completa') + (bdInfo(k).days ? ' (em ' + bdInfo(k).days + ' dias)' : ' (hoje!)') + '</p>' : '') + '<div class="care"><strong>Cuidados da criança</strong><span><b>Restrições alimentares:</b> ' + esc(k.note || 'Nenhuma informada') + '</span><span><b>Observações:</b> ' + esc(k.obs || 'Nenhuma') + '</span><span><b>Necessidades específicas:</b> ' + esc(k.needs || 'Não informado') + '</span></div>' +
     (k.status !== 'out' ? '<div class="kv"><div><small>Check-in</small><strong>' + esc(k.time) + '</strong></div><div><small>Check-out</small><strong>' + esc(k.out || 'Ainda na sala') + '</strong></div>' +
       '<div class="full"><small>Tempo de permanência</small><strong>' + dur(k.time, k.out || now()) + (k.out ? '' : ' até agora') + '</strong></div>' +
       '<div class="full"><small>Identificação da criança</small><strong>#' + esc(k.code) + '</strong></div></div>' : '') +
-    (!staff && k.status === 'in' ? '<div class="pkid"><div><strong>QR Code de retirada</strong><p class="meta" style="margin:4px 0 0">Mostre à equipe na saída.</p></div>' + qr(k.code) + '</div>' : '') +
     (staff && k.status === 'in' ? '<div class="actions"><button type="button" class="btn hl" data-alert="' + esc(k.id) + '">Avisar pais</button><button type="button" class="btn" data-out="' + esc(k.id) + '">Check-out</button><button type="button" class="btn" data-move="' + esc(k.id) + '">Transferir de sala</button></div>' : '');
 }
 
@@ -817,6 +817,9 @@ function renderSheet() {
       (s.err ? '<div class="block" role="alert">' + esc(s.err) + '</div>' : '') + '<div class="actions"><button type="submit" class="btn primary">Salvar senha</button><button type="button" class="btn" data-cancel>Cancelar</button></div></form></div></div>';
   }
   const k = kid(s.kid), f = fam(k.fam);
+  if (s.type === 'qr') {
+    return '<div class="overlay" data-close><div class="sheet qrsheet" role="dialog" aria-modal="true" aria-label="QR Code de retirada" data-sheet><h2>Retirada de ' + esc(k.name) + '</h2>' + qr(k.code) + '<p class="qrcode">#' + esc(k.code) + '</p><p class="meta">Mostre este código à equipe na saída. Aumente o brilho da tela se precisar.</p><button type="button" class="btn primary wide" data-cancel>Fechar</button></div></div>';
+  }
   if (s.type === 'alert') {
     const q = QUICK.map(x => '<button type="button" data-quick="' + x.key + '" aria-pressed="' + (s.key === x.key) + '">' + x.label + '</button>').join('');
     return '<div class="overlay" data-close><div class="sheet" role="dialog" aria-modal="true" aria-label="Avisar pais" data-sheet>' +
@@ -1025,6 +1028,7 @@ document.addEventListener('click', e => {
     toast('Check-in de ' + k.name.split(' ')[0] + ' feito.'); return;
   }
   if (d.parabens) { sendParabens(kid(d.parabens), tia().name); return; }
+  if (d.qr) { state.sheet = { type: 'qr', kid: d.qr }; return render(); }
   if (d.alert) { state.sheet = { type: 'alert', kid: d.alert, key: null, text: '' }; return render(); }
   if (d.move) { state.sheet = { type: 'move', kid: d.move }; return render(); }
   if ('domove' in d) {
