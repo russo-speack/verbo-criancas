@@ -118,7 +118,7 @@
   C.dataReady = () => !C.profile || C.anon || C.dataTimeout || ['families', 'kids', 'alerts', 'rooms'].every(k => loaded[k]);
   function watchPublic() {
     unsubs.push(db.doc('config/main').onSnapshot(s => {
-      if (s.exists) { const d = s.data(); state.open = d.open !== false; state.counts = d.counts || {}; state.hist = Array.isArray(d.hist) ? d.hist.slice(-60) : []; state.svc = S(d.svcName, 60) || 'Culto infantil'; state.opens = S(d.opens, 10); }
+      if (s.exists) { const d = s.data(); state.open = d.open !== false; state.counts = d.counts || {}; state.hist = Array.isArray(d.hist) ? d.hist.slice(-60) : []; state.svc = S(d.svcName, 60) || 'Culto infantil'; state.opens = S(d.opens, 10); state.ci = S(d.ci, 12); }
       C.needsSetup = !s.exists; loaded.config = true; rerender();
     }, e => console.warn('config', e && e.code)));
   }
@@ -193,9 +193,10 @@
 
   function syncConfig() {
     if (!loaded.config || C.needsSetup) return;
+    if (state.open && !state.ci && C.profile && (typeof STAFF_ROLES !== 'undefined') && STAFF_ROLES.includes(C.profile.role) && typeof gen6 === 'function') state.ci = gen6();
     const counts = {};
     ROOMS.forEach(r => { counts[r.id] = KIDS.filter(k => k.room === r.id && k.status === 'in').length; });
-    const doc = { open: state.open, counts, bootstrapped: true, hist: (state.hist || []).slice(-60), svcName: state.svc || 'Culto infantil', opens: state.opens || '' }, s = stable(doc);
+    const doc = { open: state.open, counts, bootstrapped: true, hist: (state.hist || []).slice(-60), svcName: state.svc || 'Culto infantil', opens: state.opens || '', ci: state.ci || '' }, s = stable(doc);
     if (last.config === s) return;
     last.config = s;
     db.doc('config/main').set(doc).catch(e => fail('config', e));

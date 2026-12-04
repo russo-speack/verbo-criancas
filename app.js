@@ -273,14 +273,29 @@ function kidCard(k) {
   return '<article class="kc ' + esc(k.status) + '"><div class="kh">' + avatar(k, 'lg') + '<div class="kb"><strong>' + esc(k.name) + '</strong><span class="meta">' + esc(ageOf(k)) + ' · ' + esc(room(k.room).name) + '</span><span>' + statusKid(k) + '</span></div></div>' + algBox(k) +
     '<button type="button" class="btn sm" data-detail="' + esc(k.id) + '">Detalhes e QR Code de retirada</button></article>';
 }
+const gen6 = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+function parentCheckin() {
+  const p = state.p, f = fam(state.fam), ok = [], full = [];
+  p.sel.forEach(id => {
+    const k = kid(id);
+    if (k.status !== 'out') return;
+    if (inRoom(k.room) >= room(k.room).cap) { full.push(k.name.split(' ')[0]); return; }
+    doCheckIn(k, ((sessUser('pais') || sessUser('tias') || {}).name) || first(guards(f)[0]));
+    log('Família ' + f.name, 'Check-in de ' + k.name + ' (' + room(k.room).name + ') confirmado pelo QR Code.');
+    ok.push(k.id);
+  });
+  if (full.length) toast('Sala lotada para ' + full.join(', ') + '. Fale com a equipe na entrada.');
+  if (ok.length) { p.done = ok; p.sel = []; p.screen = 'done'; }
+  render();
+}
 function checkinCard(mine) {
   const pend = mine.filter(k => k.status === 'out'), p = state.p;
   if (!state.open) return '<section class="cico closed"><div class="hero wait" style="padding:0">' + IC.clock + '<h3>Sente a paz desse lugar</h3><p>' + (state.opens ? 'O check-in terá início às ' + esc(state.opens) + '.' : 'A equipe ainda não abriu o check-in.') + ' Por favor, aguarde.</p></div></section>';
   if (!mine.length) return '';
   if (!pend.length) return '<section class="cico ok"><h3>Tudo certo por aqui!</h3><p class="meta">' + (mine.some(k => k.status === 'in') ? 'Seus filhos já estão na sala. Bom culto!' : 'Nenhum check-in pendente.') + '</p></section>';
-  return '<section class="cico"><div><h3>Check-in</h3><p class="meta">Marque quem vai para a sala.</p></div>' +
+  return '<section class="cico"><div><h3>Check-in</h3><p class="meta">Marque quem vai para a sala e leia o QR Code de check-in exposto na entrada.</p></div>' +
     pend.map(k => '<label class="pick"><input type="checkbox" data-pick="' + esc(k.id) + '"' + (p.sel.includes(k.id) ? ' checked' : '') + '>' + avatar(k) + '<span><strong>' + esc(k.name) + '</strong><span class="meta">' + esc(room(k.room).name) + '</span></span></label>').join('') +
-    '<button type="button" class="btn primary wide" id="doci" data-docheckin' + (p.sel.length ? '' : ' disabled') + '>' + (p.sel.length ? 'Fazer check-in (' + p.sel.length + ')' : 'Fazer check-in') + '</button></section>';
+    '<button type="button" class="btn primary wide" id="doci" data-docheckin' + (p.sel.length ? '' : ' disabled') + '>' + IC.qr + (p.sel.length ? 'Check-in com QR Code (' + p.sel.length + ')' : 'Fazer check-in com QR Code') + '</button></section>';
 }
 function historyBlock(mine) {
   return '<p class="sec">Histórico de participação</p>' + mine.map(k => {
@@ -433,7 +448,7 @@ function renderTia(me) {
     tabbar = true; head = bandTia(t);
     if (s.tab === 'salas') {
       const ent = KIDS.filter(k => k.status !== 'out').length, ins = KIDS.filter(k => k.status === 'in').length, lft = KIDS.filter(k => k.status === 'left').length;
-      body = '<div><h2>' + esc(state.svc) + '</h2><p class="sub">' + esc(todayLong()) + '</p></div>' + (KIDS.some(birthToday) ? '<section class="bdbanner"><strong>🎂 Aniversariantes de hoje</strong><span>' + KIDS.filter(birthToday).map(k => esc(firstName(k)) + ' (' + esc(room(k.room).name) + ')').join(', ') + '</span></section>' : '') + '<div class="sum3"><div><b>' + ent + '</b><span>check-ins</span></div><div class="in"><b>' + ins + '</b><span>em sala</span></div><div class="out"><b>' + lft + '</b><span>check-out</span></div></div>' + tsearch() + ((s.q || '').trim() ? tresults() : '<p class="sec">Salas</p>' + ROOMS.map(r => { const c = inRoom(r.id); return '<button type="button" class="roomcard" data-troom="' + esc(r.id) + '"><div class="row"><strong>' + esc(r.name) + '</strong><span class="chip' + (c >= r.cap ? ' sun' : '') + '">' + c + '/' + r.cap + (c >= r.cap ? ' · lotada' : '') + '</span></div><span class="meta">' + esc(r.ages) + '</span></button>'; }).join(''));
+      body = '<div><h2>' + esc(state.svc) + '</h2><p class="sub">' + esc(todayLong()) + '</p></div>' + (state.open ? '<button type="button" class="btn sm" data-ciqr>' + IC.qr + 'QR Code de check-in dos pais</button>' : '') + (KIDS.some(birthToday) ? '<section class="bdbanner"><strong>🎂 Aniversariantes de hoje</strong><span>' + KIDS.filter(birthToday).map(k => esc(firstName(k)) + ' (' + esc(room(k.room).name) + ')').join(', ') + '</span></section>' : '') + '<div class="sum3"><div><b>' + ent + '</b><span>check-ins</span></div><div class="in"><b>' + ins + '</b><span>em sala</span></div><div class="out"><b>' + lft + '</b><span>check-out</span></div></div>' + tsearch() + ((s.q || '').trim() ? tresults() : '<p class="sec">Salas</p>' + ROOMS.map(r => { const c = inRoom(r.id); return '<button type="button" class="roomcard" data-troom="' + esc(r.id) + '"><div class="row"><strong>' + esc(r.name) + '</strong><span class="chip' + (c >= r.cap ? ' sun' : '') + '">' + c + '/' + r.cap + (c >= r.cap ? ' · lotada' : '') + '</span></div><span class="meta">' + esc(r.ages) + '</span></button>'; }).join(''));
     } else if (s.tab === 'avisos') {
       const all = liveAlerts().slice().reverse();
       body = '<div><h2>Avisos enviados</h2><p class="sub">Acompanhe quem já respondeu.</p></div>' + (all.length ? all.map(a => '<article class="trow"><div class="time">' + esc(a.time) + ' · ' + esc(a.by || 'Equipe') + '</div><div><strong>' + esc(kid(a.kid).name) + '</strong><div>' + esc(a.text) + '</div></div><span>' + (a.reply ? '<span class="chip ok">Responsável a caminho</span>' : '<span class="chip sun">Sem resposta ainda</span>') + '</span></article>').join('') : '<p class="hint">Ainda não há avisos neste culto.</p>');
@@ -565,7 +580,7 @@ function gPainel() {
     (bt.length ? '<section class="bdbanner"><strong>🎂 Aniversariantes de hoje</strong><span>' + bt.map(k => esc(firstName(k)) + ' (' + bdInfo(k).turning + ')').join(', ') + '</span></section>' : '');
   return '<div><h1>Painel</h1><p class="sub">' + esc(state.svc) + ' · ' + esc(todayLong()) + '</p></div>' + pendNotice() + staleHtml() + care +
     '<section class="stats" aria-label="Indicadores"><div class="stat main"><b>' + inside + '</b><span>em sala agora</span></div><div class="stat"><b>' + entered + '</b><span>entraram hoje</span></div><div class="stat"><b>' + left + '</b><span>já saíram</span></div><div class="stat"><b>' + vis + '</b><span>visitantes</span></div><div class="stat' + (alg ? ' warn' : '') + '"><b>' + alg + '</b><span>com alergia em sala</span></div></section>' +
-    '<div class="two"><section class="panel"><h2>Check-in do culto</h2><div class="form inline svcf"><label>Nome do culto<input type="text" maxlength="60" data-svcname value="' + esc(state.svc) + '"></label><label>Check-in começa às<input type="text" maxlength="10" placeholder="08:30" data-opens value="' + esc(state.opens) + '"></label></div><p class="meta">' + (state.open ? 'Aberto: as famílias já podem fazer check-in.' : 'Fechado: as famílias ainda não conseguem entrar.') + '</p><div class="actions"><button type="button" class="btn ' + (state.open ? '' : 'hl') + '" data-toggle>' + (state.open ? 'Check-in aberto · fechar' : 'Check-in fechado · abrir') + '</button><button type="button" class="btn" data-endservice>Encerrar culto</button></div><p class="meta">Ao encerrar, as salas zeram, o check-in fecha e o total do dia vai para os relatórios.</p></section>' +
+    '<div class="two"><section class="panel"><h2>Check-in do culto</h2><div class="form inline svcf"><label>Nome do culto<input type="text" maxlength="60" data-svcname value="' + esc(state.svc) + '"></label><label>Check-in começa às<input type="text" maxlength="10" placeholder="08:30" data-opens value="' + esc(state.opens) + '"></label></div><p class="meta">' + (state.open ? 'Aberto: as famílias já podem fazer check-in lendo o QR Code abaixo.' : 'Fechado: as famílias ainda não conseguem entrar.') + '</p>' + (state.open ? '<button type="button" class="btn sm" data-ciqr>' + IC.qr + 'Ver QR Code de check-in</button>' : '') + '<div class="actions"><button type="button" class="btn ' + (state.open ? '' : 'hl') + '" data-toggle>' + (state.open ? 'Check-in aberto · fechar' : 'Check-in fechado · abrir') + '</button><button type="button" class="btn" data-endservice>Encerrar culto</button></div><p class="meta">Ao encerrar, as salas zeram, o check-in fecha e o total do dia vai para os relatórios.</p></section>' +
     '<section class="panel"><div class="vqrow">' + qr(visitorUrl()) + '<div><h2>QR Code para visitantes</h2><p class="meta">Imprima e fixe na entrada. A equipe também tem este QR Code no app, na aba Visitantes.</p><a class="btn sm" href="' + esc(visitorUrl()) + '" target="_blank" rel="noopener">Abrir página do visitante</a></div></div></section></div>' +
     '<h2>Salas</h2><div class="rcards rooms">' + rooms + '</div>' +
     '<section class="panel"><h2>Frequência dos últimos cultos</h2>' + freqChart() + '</section>';
@@ -788,6 +803,11 @@ function submitVisitor() {
 
 function renderSheet() {
   const s = state.sheet; if (!s) return '';
+  if (s.type === 'ciqr') {
+    const can = !!sessUser('gestao') || STAFF_ROLES.includes((sessUserAny() || {}).role);
+    const body = !state.open ? '<p class="meta">O check-in está fechado. Abra o check-in do culto para gerar o QR Code.</p>' : state.ci ? qr('VCCI:' + state.ci) + '<p class="qrcode">Código do culto: ' + esc(state.ci) + '</p><p class="meta">Fixe na entrada da sala ou mostre na tela. Os pais leem com a câmera do app e o check-in é confirmado na hora.</p>' : '<p class="meta">Ainda não há QR Code para este culto.' + (can ? ' Toque em "Gerar novo código".' : ' Peça à coordenação para gerar.') + '</p>';
+    return '<div class="overlay" data-close><div class="sheet qrsheet" role="dialog" aria-modal="true" aria-label="QR Code de check-in" data-sheet><h2>QR Code de check-in</h2>' + body + (can && state.open ? '<button type="button" class="btn sm" data-cinew>Gerar novo código</button>' : '') + '<button type="button" class="btn primary wide" data-cancel>Fechar</button></div></div>';
+  }
   if (s.type === 'uedit') {
     const u = USERS.find(x => x.id === s.uid); if (!u) return '';
     const roles = u.role === 'pais' ? '' : '<label class="form">Perfil<select id="ue-r">' + [['tia', 'Equipe de sala (tia)'], ['recepcao', 'Recepção'], ['coord', 'Coordenação'], ['admin', 'Administrador']].map(x => '<option value="' + x[0] + '"' + (u.role === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label>';
@@ -955,7 +975,7 @@ document.addEventListener('click', e => {
     if (!window.confirm('Encerrar o culto?' + (still ? ' ' + still + (still > 1 ? ' crianças ainda estão em sala.' : ' criança ainda está em sala.') : '') + ' As salas zeram, o check-in fecha e o total do dia vai para os relatórios.')) return;
     endService(); render(); toast('Culto encerrado. O total foi para os relatórios.'); return;
   }
-  if ('toggle' in d) { if (!state.open && staleN()) endService(); state.open = !state.open; log(actor(), state.open ? 'Check-in aberto para o culto.' : 'Check-in fechado.'); render(); toast(state.open ? 'Check-in aberto. As famílias já podem entrar.' : 'Check-in fechado.'); return; }
+  if ('toggle' in d) { if (!state.open && staleN()) endService(); state.open = !state.open; if (state.open) state.ci = gen6(); log(actor(), state.open ? 'Check-in aberto para o culto.' : 'Check-in fechado.'); render(); toast(state.open ? 'Check-in aberto. As famílias já podem entrar.' : 'Check-in fechado.'); return; }
   if (d.goto) { location.href = d.goto; return; }
   if ('themetoggle' in d) { if (window.vcTheme) vcTheme(); return; }
   if ('menu' in d) { state.menu = true; const sh = $('.shell'); if (sh) sh.classList.add('open'); return; }
@@ -1005,20 +1025,7 @@ document.addEventListener('click', e => {
   if ('perfil' in d) { p.screen = 'perfil'; return render(); }
   if (d.detail) { p.screen = 'detail'; p.card = d.detail; return render(); }
   if (d.ckid) { p.ckid = d.ckid; return render(); }
-  if ('docheckin' in d) {
-    const f = fam(state.fam), ok = [], full = [];
-    p.sel.forEach(id => {
-      const k = kid(id);
-      if (k.status !== 'out') return;
-      if (inRoom(k.room) >= room(k.room).cap) { full.push(k.name.split(' ')[0]); return; }
-      doCheckIn(k, ((sessUser('pais') || sessUser('tias') || {}).name) || first(guards(f)[0]));
-      log('Família ' + f.name, 'Check-in de ' + k.name + ' (' + room(k.room).name + ').');
-      ok.push(k.id);
-    });
-    if (full.length) toast('Sala lotada para ' + full.join(', ') + '. Fale com a equipe na entrada.');
-    if (ok.length) { p.done = ok; p.sel = []; p.screen = 'done'; }
-    return render();
-  }
+  if ('docheckin' in d) { Scanner.start('in'); return; }
   if (d.ttab) { ts.tab = d.ttab; ts.screen = null; return render(); }
   if (d.troom) { ts.screen = 'room'; ts.room = d.troom; return render(); }
   if (d.tkid) { ts.screen = 'kid'; ts.kid = d.tkid; return render(); }
@@ -1030,6 +1037,8 @@ document.addEventListener('click', e => {
   }
   if (d.parabens) { sendParabens(kid(d.parabens), tia().name); return; }
   if ('scan' in d) { Scanner.start(); return; }
+  if ('ciqr' in d) { state.sheet = { type: 'ciqr' }; return render(); }
+  if ('cinew' in d) { state.ci = gen6(); log(actor(), 'Novo código de check-in gerado.'); render(); toast('Novo QR Code de check-in gerado.'); return; }
   if (d.qr) { state.sheet = { type: 'qr', kid: d.qr }; return render(); }
   if (d.alert) { state.sheet = { type: 'alert', kid: d.alert, key: null, text: '' }; return render(); }
   if (d.move) { state.sheet = { type: 'move', kid: d.move }; return render(); }
@@ -1328,7 +1337,7 @@ document.addEventListener('change', e => {
     if (e.target.checked && i < 0) { s.push(ds.pick); }
     if (!e.target.checked && i >= 0) { s.splice(i, 1); }
     const b = $('#doci');
-    if (b) { b.disabled = !s.length; b.textContent = s.length ? 'Fazer check-in (' + s.length + ')' : 'Fazer check-in'; }
+    if (b) { b.disabled = !s.length; b.innerHTML = IC.qr + (s.length ? 'Check-in com QR Code (' + s.length + ')' : 'Fazer check-in com QR Code'); }
   }
   if ('svcname' in ds) { state.svc = e.target.value.trim().slice(0, 60) || 'Culto infantil'; log(actor(), 'Nome do culto: ' + state.svc + '.'); render(); toast('Nome do culto salvo.'); return; }
   if ('opens' in ds) { state.opens = e.target.value.trim().slice(0, 10); render(); toast('Horário salvo.'); return; }
@@ -1405,7 +1414,7 @@ render();
 
 /* leitor do QR Code de retirada (equipe): abre a câmera, lê o código e já abre o check-out da criança */
 const Scanner = (function () {
-  let box = null, video = null, stream = null, timer = null, det = null, cv = null, last = '', lastAt = 0;
+  let mode = 'out', box = null, video = null, stream = null, timer = null, det = null, cv = null, last = '', lastAt = 0;
   try { if ('BarcodeDetector' in window) det = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { det = null; }
   const say = (t, warn) => { const m = box && box.querySelector('#scanmsg'); if (m) { m.textContent = t; m.className = warn ? 'warn' : ''; } };
   function stop() { clearTimeout(timer); timer = null; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; if (box) box.remove(); box = null; video = null; document.documentElement.classList.remove('scanning'); }
@@ -1417,7 +1426,16 @@ const Scanner = (function () {
     const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(video, 0, 0, w, h);
     return window.decodeQR(x.getImageData(0, 0, w, h));
   }
+  function handleIn(text) {
+    const m = /^VCCI:(\d{6})$/.exec(String(text).trim());
+    if (!m) { if (text === last && Date.now() - lastAt < 1500) return false; last = text; lastAt = Date.now(); say('Este não é o QR Code de check-in. Procure o QR exposto na entrada.', true); return false; }
+    if (!state.open) { stop(); toast('O check-in está fechado.'); return true; }
+    if (m[1] !== state.ci) { say('Este QR Code não é de hoje. Peça à equipe o QR Code atualizado.', true); return false; }
+    stop(); try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* sem vibração */ }
+    parentCheckin(); return true;
+  }
   function handle(text) {
+    if (mode === 'in') return handleIn(text);
     const code = normCode(text), k = KIDS.find(x => normCode(x.code) === code);
     if (!k) { if (text === last && Date.now() - lastAt < 1500) return false; last = text; lastAt = Date.now(); say('QR Code não reconhecido. Peça o QR de retirada do app.', true); return false; }
     if (k.status !== 'in') { stop(); toast(k.name.split(' ')[0] + ' já não está em sala.'); return true; }
@@ -1429,15 +1447,16 @@ const Scanner = (function () {
     if (video && video.readyState >= 2 && video.videoWidth) { try { const t = await frame(); if (t && handle(t)) return; } catch (e) { /* próximo quadro */ } }
     timer = setTimeout(tick, 150);
   };
-  async function start() {
-    if (box) return;
+  async function start(m) {
+    if (box) return; mode = m === 'in' ? 'in' : 'out';
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('Este aparelho não deixa abrir a câmera aqui. Digite o código no check-out.'); return; }
     box = document.createElement('div'); box.id = 'scan';
     box.innerHTML = '<video playsinline muted autoplay></video><div class="scanfx"><div class="scanframe"><i></i><i></i><i></i><i></i></div></div>' +
-      '<div class="scantop"><strong>Ler QR Code de retirada</strong><span id="scanmsg">Aponte a câmera para o QR Code do responsável.</span></div>' +
-      '<div class="scanbot"><button type="button" class="btn wide" data-scanclose>Digitar o código</button></div>';
+      '<button type="button" class="scanback" data-scanclose aria-label="Voltar">' + IC.back + '<span>Voltar</span></button>' +
+      '<div class="scantop"><strong>' + (mode === 'in' ? 'Ler QR Code de check-in' : 'Ler QR Code de retirada') + '</strong><span id="scanmsg">' + (mode === 'in' ? 'Aponte a câmera para o QR Code exposto na entrada.' : 'Aponte a câmera para o QR Code do responsável.') + '</span></div>' +
+      (mode === 'in' ? '<div class="scanbot"><div class="scancode"><input type="text" id="scancode" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Código do culto (6 números)"><button type="button" class="btn hl" data-scancode>OK</button></div></div>' : '<div class="scanbot"><button type="button" class="btn wide" data-scanclose>Digitar o código</button></div>');
     document.body.appendChild(box); document.documentElement.classList.add('scanning');
-    box.addEventListener('click', e => { if (e.target.closest('[data-scanclose]')) stop(); });
+    box.addEventListener('click', e => { if (e.target.closest('[data-scanclose]')) stop(); else if (e.target.closest('[data-scancode]')) { const v = (box.querySelector('#scancode').value || '').trim(); if (v) handle('VCCI:' + v); } });
     video = box.querySelector('video');
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
