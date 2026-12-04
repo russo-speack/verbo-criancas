@@ -443,7 +443,8 @@ function renderTia(me) {
   }
   const tb = tabbar ? '<nav class="tabbar" style="--n:4" aria-label="Menu da equipe">' +
     [['sala', 'Minha sala', IC.door], ['salas', 'Todas as salas', IC.grid], ['avisos', 'Avisos', IC.bell], ['visitantes', 'Visitantes', IC.qr]].map(x => '<button type="button" data-ttab="' + x[0] + '"' + (s.tab === x[0] ? ' aria-current="page"' : '') + '>' + x[2] + x[1] + '</button>').join('') + '</nav>' : '';
-  return '<div class="app">' + head + '<div class="scr">' + body + '</div>' + tb + '</div>';
+  const fab = tabbar && !state.sheet ? '<button type="button" class="fab" data-scan aria-label="Ler o QR Code de retirada">' + IC.qr + '<span>Ler QR Code</span></button>' : '';
+  return '<div class="app">' + head + '<div class="scr">' + body + '</div>' + fab + tb + '</div>';
 }
 
 function visitorsTab() {
@@ -834,7 +835,7 @@ function renderSheet() {
   const opts = guards(f).map((g, i) => '<label><input type="radio" name="who" value="' + i + '"' + (s.who === String(i) ? ' checked' : '') + '>' + esc(g) + '</label>').join('') +
     '<label><input type="radio" name="who" value="x"' + (s.who === 'x' ? ' checked' : '') + '>Outra pessoa, não cadastrada</label>';
   return '<div class="overlay" data-close><div class="sheet" role="dialog" aria-modal="true" aria-label="Check-out" data-sheet>' +
-    '<h2>Check-out de ' + esc(k.name) + '</h2><p class="meta">Quem está retirando a criança? Só pessoas autorizadas na ficha da família podem levar. Peça o QR Code de retirada do app e digite o código.</p>' +
+    '<h2>Check-out de ' + esc(k.name) + '</h2><p class="meta">Quem está retirando a criança? Só pessoas autorizadas na ficha da família podem levar. Leia o QR Code de retirada do app ou digite o código.</p>' + (s.scanned ? '<div class="scanok">✓ QR Code lido. Código conferido.</div>' : '<button type="button" class="btn sm" data-scan>' + IC.qr + 'Ler QR Code</button>') +
     '<div class="opts">' + opts + '</div>' + (s.blocked ? '<div class="block">Atenção: pessoa não autorizada. Chame o responsável pelo aviso e não libere a criança.</div>' : '') +
     '<label class="form">Código de retirada<input type="text" id="outcode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ex.: 4821" value="' + esc(s.code || '') + '"></label>' +
     (s.codeErr ? '<div class="block" role="alert">O código não confere com o desta criança. Peça para o responsável abrir o QR Code no app. Se ele estiver sem o código, confira o documento e marque a opção abaixo.</div>' : '') +
@@ -1028,6 +1029,7 @@ document.addEventListener('click', e => {
     toast('Check-in de ' + k.name.split(' ')[0] + ' feito.'); return;
   }
   if (d.parabens) { sendParabens(kid(d.parabens), tia().name); return; }
+  if ('scan' in d) { Scanner.start(); return; }
   if (d.qr) { state.sheet = { type: 'qr', kid: d.qr }; return render(); }
   if (d.alert) { state.sheet = { type: 'alert', kid: d.alert, key: null, text: '' }; return render(); }
   if (d.move) { state.sheet = { type: 'move', kid: d.move }; return render(); }
@@ -1398,4 +1400,54 @@ render();
   if (vv) { vv.addEventListener('resize', setKb); vv.addEventListener('scroll', setKb); }
   document.addEventListener('focusin', e => { const t = e.target; if (!/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || !t.closest('.lgcard')) return; setTimeout(() => { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (x) { /* navegador antigo */ } }, 320); });
   document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) { setKb(); window.scrollTo({ top: 0 }); } }, 120));
+})();
+
+
+/* leitor do QR Code de retirada (equipe): abre a câmera, lê o código e já abre o check-out da criança */
+const Scanner = (function () {
+  let box = null, video = null, stream = null, timer = null, det = null, cv = null, last = '', lastAt = 0;
+  try { if ('BarcodeDetector' in window) det = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { det = null; }
+  const say = (t, warn) => { const m = box && box.querySelector('#scanmsg'); if (m) { m.textContent = t; m.className = warn ? 'warn' : ''; } };
+  function stop() { clearTimeout(timer); timer = null; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; if (box) box.remove(); box = null; video = null; document.documentElement.classList.remove('scanning'); }
+  async function frame() {
+    if (det) { try { const r = await det.detect(video); if (r && r[0] && r[0].rawValue) return r[0].rawValue; } catch (e) { /* usa o leitor próprio */ } }
+    if (!window.decodeQR) return null;
+    const sc = Math.min(1, 640 / video.videoWidth), w = Math.round(video.videoWidth * sc), h = Math.round(video.videoHeight * sc);
+    if (!cv) cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(video, 0, 0, w, h);
+    return window.decodeQR(x.getImageData(0, 0, w, h));
+  }
+  function handle(text) {
+    const code = normCode(text), k = KIDS.find(x => normCode(x.code) === code);
+    if (!k) { if (text === last && Date.now() - lastAt < 1500) return false; last = text; lastAt = Date.now(); say('QR Code não reconhecido. Peça o QR de retirada do app.', true); return false; }
+    if (k.status !== 'in') { stop(); toast(k.name.split(' ')[0] + ' já não está em sala.'); return true; }
+    stop(); try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* sem vibração */ }
+    state.sheet = { type: 'out', kid: k.id, who: null, blocked: false, code: k.code, scanned: true }; render(); return true;
+  }
+  const tick = async () => {
+    if (!box) return;
+    if (video && video.readyState >= 2 && video.videoWidth) { try { const t = await frame(); if (t && handle(t)) return; } catch (e) { /* próximo quadro */ } }
+    timer = setTimeout(tick, 150);
+  };
+  async function start() {
+    if (box) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('Este aparelho não deixa abrir a câmera aqui. Digite o código no check-out.'); return; }
+    box = document.createElement('div'); box.id = 'scan';
+    box.innerHTML = '<video playsinline muted autoplay></video><div class="scanfx"><div class="scanframe"><i></i><i></i><i></i><i></i></div></div>' +
+      '<div class="scantop"><strong>Ler QR Code de retirada</strong><span id="scanmsg">Aponte a câmera para o QR Code do responsável.</span></div>' +
+      '<div class="scanbot"><button type="button" class="btn wide" data-scanclose>Digitar o código</button></div>';
+    document.body.appendChild(box); document.documentElement.classList.add('scanning');
+    box.addEventListener('click', e => { if (e.target.closest('[data-scanclose]')) stop(); });
+    video = box.querySelector('video');
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+      if (!box) { stream.getTracks().forEach(t => t.stop()); return; }
+      video.srcObject = stream; video.muted = true; await video.play();
+      tick();
+    } catch (e) {
+      const denied = e && /NotAllowed|Permission/i.test(e.name + ' ' + e.message);
+      say(denied ? 'A câmera está bloqueada. Libere o acesso à câmera nas configurações do navegador e tente de novo.' : 'Não foi possível abrir a câmera. Digite o código no check-out.', true);
+    }
+  }
+  return { start, stop };
 })();

@@ -712,3 +712,20 @@ img, svg { -webkit-user-drag: none; user-drag: none; }
 .qrsheet { text-align: center; display: grid; gap: var(--s3); justify-items: center; }
 .qrsheet .qr { width: min(300px, 78vw); height: auto; aspect-ratio: 1; border: 0; padding: 0; background: #fff; }
 .qrsheet .qrcode { font-family: var(--font-display); font-size: 22px; font-weight: 800; color: var(--ink); letter-spacing: 1px; }
+
+/* leitor de QR Code */
+.fab { position: fixed; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 30; display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 18px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #ffd84a, #ffb800); color: #123b70; font: 800 15px var(--font-display); box-shadow: 0 8px 22px rgba(11, 46, 102, .38); }
+.fab svg { width: 22px; height: 22px; }
+@media (min-width: 600px) { .fab { right: calc(50% - 240px + 16px); bottom: 100px; } }
+#scan { position: fixed; inset: 0; z-index: 9999; background: #000; color: #fff; }
+#scan video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scanfx { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 0, transparent 33vmin, rgba(0, 0, 0, .55) 34vmin); }
+.scanframe { position: relative; width: min(66vw, 320px); aspect-ratio: 1; } .scanframe i { position: absolute; width: 34px; height: 34px; border: 5px solid #ffc928; }
+.scanframe i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; border-radius: 14px 0 0 0; } .scanframe i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; border-radius: 0 14px 0 0; }
+.scanframe i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 14px; } .scanframe i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; border-radius: 0 0 14px 0; }
+.scantop { position: absolute; left: 0; right: 0; top: 0; display: grid; gap: 4px; padding: calc(18px + env(safe-area-inset-top, 0px)) 18px 22px; background: linear-gradient(180deg, rgba(7, 31, 69, .92), rgba(7, 31, 69, 0)); text-align: center; }
+.scantop strong { font-family: var(--font-display); font-size: 18px; } .scantop span { font-size: 14px; color: #dbe8ff; } .scantop span.warn { color: #ffd84a; font-weight: 700; }
+.scanbot { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 18px calc(22px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(0deg, rgba(7, 31, 69, .92), rgba(7, 31, 69, 0)); }
+.scanbot .btn { background: #fff; color: #123b70; border: 0; }
+.scanok { background: rgba(120, 201, 67, .18); color: #2c6a12; border: 1px solid rgba(120, 201, 67, .6); border-radius: 12px; padding: 8px 12px; font-weight: 700; }
+html.scanning body { overflow: hidden; }
