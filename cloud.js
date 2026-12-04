@@ -34,7 +34,7 @@
   const S = (v, n) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, n);
   function clean(col, o) {
     const txt = (keys, n) => keys.forEach(k => { if (k in o) o[k] = S(o[k], n); });
-    if (col === 'kids') { txt(['name', 'note', 'obs'], 300); txt(['age', 'room', 'fam', 'by', 'code', 'day', 'pick', 'birth'], 100); txt(['needs', 'moved'], 300); if ('photo' in o && !(typeof o.photo === 'string' && o.photo.length <= 30000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(o.photo))) o.photo = ''; if ('visits' in o) o.visits = Array.isArray(o.visits) ? o.visits.slice(-60).map(v => ({ d: S(v && v.d, 10), i: S(v && v.i, 5), o: S(v && v.o, 5) })) : []; txt(['time', 'out'], 5); if ('status' in o && !['in', 'out', 'left'].includes(o.status)) o.status = 'out'; }
+    if (col === 'kids') { txt(['name', 'note', 'obs'], 300); txt(['age', 'room', 'fam', 'by', 'code', 'day', 'pick', 'birth', 'ciTok'], 100); txt(['needs', 'moved'], 300); if ('photo' in o && !(typeof o.photo === 'string' && o.photo.length <= 30000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(o.photo))) o.photo = ''; if ('visits' in o) o.visits = Array.isArray(o.visits) ? o.visits.slice(-60).map(v => ({ d: S(v && v.d, 10), i: S(v && v.i, 5), o: S(v && v.o, 5) })) : []; txt(['time', 'out'], 5); if ('status' in o && !['in', 'out', 'left'].includes(o.status)) o.status = 'out'; }
     else if (col === 'families') { txt(['name', 'phone'], 100); o.guardians = Array.isArray(o.guardians) ? o.guardians.slice(0, 20).map(g => S(g, 100)) : []; }
     else if (col === 'alerts') { txt(['text'], 500); txt(['time', 'kid', 'fam', 'by'], 100); if ('reply' in o) o.reply = o.reply === true; if ('seen' in o) o.seen = o.seen === true; if ('at' in o) o.at = +o.at || 0; }
     else if (col === 'events') { txt(['day', 'mon', 'w', 't', 'n'], 80); txt(['note'], 300); if ('ts' in o) o.ts = +o.ts || 0; }
@@ -118,7 +118,7 @@
   C.dataReady = () => !C.profile || C.anon || C.dataTimeout || ['families', 'kids', 'alerts', 'rooms'].every(k => loaded[k]);
   function watchPublic() {
     unsubs.push(db.doc('config/main').onSnapshot(s => {
-      if (s.exists) { const d = s.data(); state.open = d.open !== false; state.counts = d.counts || {}; state.hist = Array.isArray(d.hist) ? d.hist.slice(-60) : []; state.svc = S(d.svcName, 60) || 'Culto infantil'; state.opens = S(d.opens, 10); state.ci = S(d.ci, 12); }
+      if (s.exists) { const d = s.data(); state.open = d.open !== false; state.counts = d.counts || {}; state.hist = Array.isArray(d.hist) ? d.hist.slice(-60) : []; state.svc = S(d.svcName, 60) || 'Culto infantil'; state.opens = S(d.opens, 10); }
       C.needsSetup = !s.exists; loaded.config = true; rerender();
     }, e => console.warn('config', e && e.code)));
   }
@@ -132,6 +132,8 @@
     stop(); loaded = { audit: p.role !== 'admin' }; last = { audit: {} };
     C.dataTimeout = false; clearTimeout(C.dataTimer); C.dataTimer = setTimeout(() => { C.dataTimeout = true; try { render(); } catch (x) { /* sem tela */ } }, 7000);
     watchPublic();
+    state.ci = '';
+    if (p.role === 'tia' || STAFF_ROLES.includes(p.role)) unsubs.push(db.doc('ci/main').onSnapshot(s => { state.ci = s.exists ? S(s.data().tok, 16) : ''; loaded.ci = true; rerender(); }, e => { loaded.ci = true; console.warn('ci', e && e.code); }));
     const c = n => db.collection(n);
     sub('rooms', c('rooms')); sub('events', c('events'));
     if (p.role === 'pais') {
@@ -170,8 +172,28 @@
     if (e && e.code === 'permission-denied') toast('O servidor não aceitou esta alteração. Confira as permissões.');
   }
 
+  // código do QR de check-in: só a equipe grava; as regras do banco conferem o código em cada check-in dos pais
+  function syncCi() {
+    if (!loaded.ci || !C.profile || !STAFF_ROLES.includes(C.profile.role)) return;
+    if (state.open && !state.ci) state.ci = (typeof gen12 === 'function') ? gen12() : '';
+    if (!state.ci || last.ci === state.ci) return;
+    last.ci = state.ci;
+    db.doc('ci/main').set({ tok: state.ci, at: Date.now() }).catch(e => { last.ci = null; fail('ci', e); });
+  }
+  // check-in dos pais: cada criança é gravada com o código lido; se o código não for o do culto de hoje, o servidor recusa
+  C.checkinKids = async function (ids, tok, by) {
+    const res = { ok: [], err: '' };
+    for (const id of ids) {
+      const k = KIDS.find(x => x.id === id); if (!k || k.status !== 'out') continue;
+      const patch = { status: 'in', time: now(), out: '', by: S(by, 100), day: todayKey(), ciTok: S(tok, 16) };
+      try { await db.collection('kids').doc(id).update(patch); Object.assign(k, patch); (last.kids || (last.kids = {}))[id] = stable(ser('kids', k)); res.ok.push(id); }
+      catch (e) { res.err = e && e.code === 'permission-denied' ? 'denied' : 'net'; break; }
+    }
+    return res;
+  };
   C.sync = function () {
     if (!C.ready) return;
+    syncCi();
     const cols = COLS();
     writable().forEach(col => {
       if (col === 'config') return syncConfig();
@@ -193,10 +215,9 @@
 
   function syncConfig() {
     if (!loaded.config || C.needsSetup) return;
-    if (state.open && !state.ci && C.profile && (typeof STAFF_ROLES !== 'undefined') && STAFF_ROLES.includes(C.profile.role) && typeof gen6 === 'function') state.ci = gen6();
     const counts = {};
     ROOMS.forEach(r => { counts[r.id] = KIDS.filter(k => k.room === r.id && k.status === 'in').length; });
-    const doc = { open: state.open, counts, bootstrapped: true, hist: (state.hist || []).slice(-60), svcName: state.svc || 'Culto infantil', opens: state.opens || '', ci: state.ci || '' }, s = stable(doc);
+    const doc = { open: state.open, counts, bootstrapped: true, hist: (state.hist || []).slice(-60), svcName: state.svc || 'Culto infantil', opens: state.opens || '' }, s = stable(doc);
     if (last.config === s) return;
     last.config = s;
     db.doc('config/main').set(doc).catch(e => fail('config', e));
@@ -533,10 +554,12 @@
       const b = db.batch(); snap.docs.forEach(d => b.delete(d.ref)); await b.commit();
     }
   }
+  C.errMsg = msg;
   C.call = async function (name, data) {
     if (name === 'wipe') {
       if (!C.profile || C.profile.role !== 'admin') throw new Error('Só o administrador apaga dados.');
-      if (data.what === 'audit') { await wipeCol('audit'); last.audit = {}; } else { await wipeCol('alerts'); last.alerts = {}; }
+      try { if (data.what === 'audit') { await wipeCol('audit'); last.audit = {}; } else { await wipeCol('alerts'); last.alerts = {}; } }
+      catch (e) { console.warn('wipe', e && e.code); throw new Error(e && e.code === 'permission-denied' ? 'O servidor recusou apagar: as regras do banco ainda não foram atualizadas. Publique o arquivo firestore.rules (Firebase > Firestore > Regras) e tente de novo.' : msg(e)); }
       return { ok: true };
     }
     if (name === 'setTia') return setTia(data);

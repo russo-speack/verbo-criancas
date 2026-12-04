@@ -273,7 +273,12 @@ function kidCard(k) {
   return '<article class="kc ' + esc(k.status) + '"><div class="kh">' + avatar(k, 'lg') + '<div class="kb"><strong>' + esc(k.name) + '</strong><span class="meta">' + esc(ageOf(k)) + ' · ' + esc(room(k.room).name) + '</span><span>' + statusKid(k) + '</span></div></div>' + algBox(k) +
     '<button type="button" class="btn sm" data-detail="' + esc(k.id) + '">Detalhes e QR Code de retirada</button></article>';
 }
-const gen6 = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+const gen12 = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
+function parentFinish(ok) {
+  const p = state.p, f = fam(state.fam);
+  ok.forEach(id => log('Família ' + f.name, 'Check-in de ' + kid(id).name + ' (' + room(kid(id).room).name + ') confirmado pelo QR Code.'));
+  p.done = ok; p.sel = []; p.screen = 'done'; render();
+}
 function parentCheckin() {
   const p = state.p, f = fam(state.fam), ok = [], full = [];
   p.sel.forEach(id => {
@@ -805,7 +810,7 @@ function renderSheet() {
   const s = state.sheet; if (!s) return '';
   if (s.type === 'ciqr') {
     const can = !!sessUser('gestao') || STAFF_ROLES.includes((sessUserAny() || {}).role);
-    const body = !state.open ? '<p class="meta">O check-in está fechado. Abra o check-in do culto para gerar o QR Code.</p>' : state.ci ? qr('VCCI:' + state.ci) + '<p class="qrcode">Código do culto: ' + esc(state.ci) + '</p><p class="meta">Fixe na entrada da sala ou mostre na tela. Os pais leem com a câmera do app e o check-in é confirmado na hora.</p>' : '<p class="meta">Ainda não há QR Code para este culto.' + (can ? ' Toque em "Gerar novo código".' : ' Peça à coordenação para gerar.') + '</p>';
+    const body = !state.open ? '<p class="meta">O check-in está fechado. Abra o check-in do culto para gerar o QR Code.</p>' : state.ci ? qr('VCCI:' + state.ci) + '<p class="meta">Fixe na entrada da sala ou mostre na tela. Os pais leem com a câmera do app e o servidor confirma o check-in na hora. O QR Code muda a cada culto.</p>' : '<p class="meta">Ainda não há QR Code para este culto.' + (can ? ' Toque em "Gerar novo código".' : ' Peça à coordenação para gerar.') + '</p>';
     return '<div class="overlay" data-close><div class="sheet qrsheet" role="dialog" aria-modal="true" aria-label="QR Code de check-in" data-sheet><h2>QR Code de check-in</h2>' + body + (can && state.open ? '<button type="button" class="btn sm" data-cinew>Gerar novo código</button>' : '') + '<button type="button" class="btn primary wide" data-cancel>Fechar</button></div></div>';
   }
   if (s.type === 'uedit') {
@@ -975,7 +980,7 @@ document.addEventListener('click', e => {
     if (!window.confirm('Encerrar o culto?' + (still ? ' ' + still + (still > 1 ? ' crianças ainda estão em sala.' : ' criança ainda está em sala.') : '') + ' As salas zeram, o check-in fecha e o total do dia vai para os relatórios.')) return;
     endService(); render(); toast('Culto encerrado. O total foi para os relatórios.'); return;
   }
-  if ('toggle' in d) { if (!state.open && staleN()) endService(); state.open = !state.open; if (state.open) state.ci = gen6(); log(actor(), state.open ? 'Check-in aberto para o culto.' : 'Check-in fechado.'); render(); toast(state.open ? 'Check-in aberto. As famílias já podem entrar.' : 'Check-in fechado.'); return; }
+  if ('toggle' in d) { if (!state.open && staleN()) endService(); state.open = !state.open; if (state.open) state.ci = gen12(); log(actor(), state.open ? 'Check-in aberto para o culto.' : 'Check-in fechado.'); render(); toast(state.open ? 'Check-in aberto. As famílias já podem entrar.' : 'Check-in fechado.'); return; }
   if (d.goto) { location.href = d.goto; return; }
   if ('themetoggle' in d) { if (window.vcTheme) vcTheme(); return; }
   if ('menu' in d) { state.menu = true; const sh = $('.shell'); if (sh) sh.classList.add('open'); return; }
@@ -1038,7 +1043,7 @@ document.addEventListener('click', e => {
   if (d.parabens) { sendParabens(kid(d.parabens), tia().name); return; }
   if ('scan' in d) { Scanner.start(); return; }
   if ('ciqr' in d) { state.sheet = { type: 'ciqr' }; return render(); }
-  if ('cinew' in d) { state.ci = gen6(); log(actor(), 'Novo código de check-in gerado.'); render(); toast('Novo QR Code de check-in gerado.'); return; }
+  if ('cinew' in d) { state.ci = gen12(); log(actor(), 'Novo código de check-in gerado.'); render(); toast('Novo QR Code de check-in gerado.'); return; }
   if (d.qr) { state.sheet = { type: 'qr', kid: d.qr }; return render(); }
   if (d.alert) { state.sheet = { type: 'alert', kid: d.alert, key: null, text: '' }; return render(); }
   if (d.move) { state.sheet = { type: 'move', kid: d.move }; return render(); }
@@ -1166,7 +1171,7 @@ document.addEventListener('submit', e => {
     if ($('#wp-t').value.trim().toUpperCase() !== 'APAGAR') { toast('Digite APAGAR para confirmar.'); return; }
     const what = e.target.dataset.what, btn = e.target.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Apagando…'; }
     const done = () => { state.sheet = null; state.notice = { title: 'Pronto', text: what === 'dados' ? 'Os dados de teste de check-in, avisos e relatórios foram apagados.' : 'O registro de ações foi apagado.' }; render(); };
-    const fail = err => { toast(err.message || 'Não foi possível apagar.'); if (btn) { btn.disabled = false; btn.textContent = 'Apagar agora'; } };
+    const fail = err => { toast(err && err.message ? err.message : 'Não foi possível apagar.'); if (btn) { btn.disabled = false; btn.textContent = 'Apagar agora'; } };
     if (what === 'dados') {
       KIDS.filter(k => k.visitor).forEach(k => KIDS.splice(KIDS.indexOf(k), 1));
       FAMS.filter(f => f.visitor).forEach(f => FAMS.splice(FAMS.indexOf(f), 1));
@@ -1414,7 +1419,7 @@ render();
 
 /* leitor do QR Code de retirada (equipe): abre a câmera, lê o código e já abre o check-out da criança */
 const Scanner = (function () {
-  let mode = 'out', box = null, video = null, stream = null, timer = null, det = null, cv = null, last = '', lastAt = 0;
+  let inCi = false, mode = 'out', box = null, video = null, stream = null, timer = null, det = null, cv = null, last = '', lastAt = 0;
   try { if ('BarcodeDetector' in window) det = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { det = null; }
   const say = (t, warn) => { const m = box && box.querySelector('#scanmsg'); if (m) { m.textContent = t; m.className = warn ? 'warn' : ''; } };
   function stop() { clearTimeout(timer); timer = null; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; if (box) box.remove(); box = null; video = null; document.documentElement.classList.remove('scanning'); }
@@ -1427,12 +1432,22 @@ const Scanner = (function () {
     return window.decodeQR(x.getImageData(0, 0, w, h));
   }
   function handleIn(text) {
-    const m = /^VCCI:(\d{6})$/.exec(String(text).trim());
+    const m = /^VCCI:([A-Z2-9]{12})$/.exec(String(text).trim());
     if (!m) { if (text === last && Date.now() - lastAt < 1500) return false; last = text; lastAt = Date.now(); say('Este não é o QR Code de check-in. Procure o QR exposto na entrada.', true); return false; }
     if (!state.open) { stop(); toast('O check-in está fechado.'); return true; }
-    if (m[1] !== state.ci) { say('Este QR Code não é de hoje. Peça à equipe o QR Code atualizado.', true); return false; }
-    stop(); try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* sem vibração */ }
-    parentCheckin(); return true;
+    if (!cloudOn()) {
+      if (m[1] !== state.ci) { say('Este QR Code não é de hoje. Peça à equipe o QR Code atualizado.', true); return false; }
+      stop(); parentCheckin(); return true;
+    }
+    if (inCi) return true; inCi = true; say('Confirmando o check-in…');
+    const f = fam(state.fam), ids = state.p.sel.filter(id => kid(id).status === 'out' && inRoom(kid(id).room) < room(kid(id).room).cap), by = ((sessUser('pais') || sessUser('tias') || {}).name) || first(guards(f)[0]);
+    if (!ids.length) { inCi = false; stop(); toast('Sala lotada ou criança já em sala. Fale com a equipe na entrada.'); return true; }
+    Cloud.checkinKids(ids, m[1], by).then(r => {
+      inCi = false; if (!box) return;
+      if (r.ok.length) { stop(); try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* sem vibração */ } parentFinish(r.ok); return; }
+      say(r.err === 'denied' ? 'QR Code inválido ou de outro culto. Procure o QR Code atual na entrada.' : 'Sem conexão. Tente de novo.', true); timer = setTimeout(tick, 1200);
+    });
+    return true;
   }
   function handle(text) {
     if (mode === 'in') return handleIn(text);
@@ -1454,9 +1469,9 @@ const Scanner = (function () {
     box.innerHTML = '<video playsinline muted autoplay></video><div class="scanfx"><div class="scanframe"><i></i><i></i><i></i><i></i></div></div>' +
       '<button type="button" class="scanback" data-scanclose aria-label="Voltar">' + IC.back + '<span>Voltar</span></button>' +
       '<div class="scantop"><strong>' + (mode === 'in' ? 'Ler QR Code de check-in' : 'Ler QR Code de retirada') + '</strong><span id="scanmsg">' + (mode === 'in' ? 'Aponte a câmera para o QR Code exposto na entrada.' : 'Aponte a câmera para o QR Code do responsável.') + '</span></div>' +
-      (mode === 'in' ? '<div class="scanbot"><div class="scancode"><input type="text" id="scancode" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Código do culto (6 números)"><button type="button" class="btn hl" data-scancode>OK</button></div></div>' : '<div class="scanbot"><button type="button" class="btn wide" data-scanclose>Digitar o código</button></div>');
+      (mode === 'in' ? '<div class="scanbot"><p class="scanhint">Sem câmera? Fale com a equipe na entrada: ela faz o check-in para você.</p></div>' : '<div class="scanbot"><button type="button" class="btn wide" data-scanclose>Digitar o código</button></div>');
     document.body.appendChild(box); document.documentElement.classList.add('scanning');
-    box.addEventListener('click', e => { if (e.target.closest('[data-scanclose]')) stop(); else if (e.target.closest('[data-scancode]')) { const v = (box.querySelector('#scancode').value || '').trim(); if (v) handle('VCCI:' + v); } });
+    box.addEventListener('click', e => { if (e.target.closest('[data-scanclose]')) stop(); });
     video = box.querySelector('video');
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
@@ -1468,5 +1483,5 @@ const Scanner = (function () {
       say(denied ? 'A câmera está bloqueada. Libere o acesso à câmera nas configurações do navegador e tente de novo.' : 'Não foi possível abrir a câmera. Digite o código no check-out.', true);
     }
   }
-  return { start, stop };
+  return { start, stop, _test: t => handle(t) };
 })();

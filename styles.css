@@ -734,3 +734,5 @@ html.scanning body { overflow: hidden; }
 .scanback svg { width: 22px; height: 22px; }
 .scantop { padding-top: calc(68px + env(safe-area-inset-top, 0px)); }
 .scancode { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; } .scancode input { min-height: 48px; border-radius: 999px; padding: 0 16px; font-size: 16px; background: #fff; color: #123b70; border: 0; } .scancode .btn { min-width: 72px; }
+
+.scanhint { text-align: center; color: #dbe8ff; font-size: 14px; margin: 0; }
